@@ -1,1061 +1,476 @@
+:root {
+    /* Colors */
+    --bg-color: #0d0d12;
+    --text-primary: #ffffff;
+    --text-secondary: #a0a0b0;
+    --accent-primary: #7000ff; /* Electric Purple */
+    --accent-secondary: #00ffaa; /* Neon Mint */
+    --accent-tertiary: #ff0055; /* Hot Pink */
+    
+    --glass-bg: rgba(255, 255, 255, 0.05);
+    --glass-border: rgba(255, 255, 255, 0.1);
+    --glass-highlight: rgba(255, 255, 255, 0.2);
+    
+    --card-radius: 24px;
+    --input-radius: 16px;
+    --btn-radius: 12px;
+    
+    /* Spacing */
+    --spacing-xs: 8px;
+    --spacing-sm: 16px;
+    --spacing-md: 24px;
+    --spacing-lg: 32px;
+}
+
+* {
+    box-sizing: border-box;
+    -webkit-tap-highlight-color: transparent;
+}
+
 body {
-    font-family: Arial, sans-serif;
+    font-family: 'Outfit', -apple-system, BlinkMacSystemFont, sans-serif;
     margin: 0;
     padding: 0;
-    background-color: #f4f4f4;
-    color: #333;
-    font-size: 0.9em;
-    /* Reduce base font size */
+    background-color: var(--bg-color);
+    color: var(--text-primary);
+    min-height: 100vh;
+    overflow-x: hidden;
+    font-size: 16px;
 }
 
-header h1 {
-    font-size: 1.5em;
-    /* Much smaller font size for the main title */
-    margin: 0;
-    margin-bottom: 0;
-    /* Remove all margin under header title */
+/* Background Animated Blobs */
+.background-blobs {
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 100vw;
+    height: 100vh;
+    z-index: -1;
+    overflow: hidden;
+    filter: blur(80px);
+    opacity: 0.6;
 }
 
+.blob {
+    position: absolute;
+    border-radius: 50%;
+    animation: blob-float 10s infinite alternate ease-in-out;
+}
+
+.blob-1 {
+    width: 400px;
+    height: 400px;
+    background: var(--accent-primary);
+    top: -10%;
+    left: -10%;
+    animation-duration: 15s;
+}
+
+.blob-2 {
+    width: 300px;
+    height: 300px;
+    background: var(--accent-tertiary);
+    bottom: 10%;
+    right: -5%;
+    animation-duration: 12s;
+    animation-delay: -5s;
+}
+
+.blob-3 {
+    width: 250px;
+    height: 250px;
+    background: var(--accent-secondary);
+    bottom: 40%;
+    left: 40%;
+    animation-duration: 18s;
+    animation-delay: -2s;
+    opacity: 0.5;
+}
+
+@keyframes blob-float {
+    0% { transform: translate(0, 0) scale(1); }
+    100% { transform: translate(30px, -50px) scale(1.1); }
+}
+
+/* Header */
 header {
-    background-color: #333;
-    color: #fff;
-    padding: 0.8em 20px;
-    text-align: center;
+    padding: var(--spacing-sm) var(--spacing-md);
+    position: sticky;
+    top: 0;
+    z-index: 100;
+    background: rgba(13, 13, 18, 0.7);
+    backdrop-filter: blur(20px);
+    -webkit-backdrop-filter: blur(20px);
+    border-bottom: 1px solid var(--glass-border);
+}
+
+.header-content {
+    max-width: 600px;
+    margin: 0 auto;
     display: flex;
     justify-content: space-between;
-    /* Use space-between for layout */
     align-items: center;
-    position: sticky;
-    /* Make the header sticky */
-    top: 0;
-    z-index: 1000;
-    /* Ensure it stays on top */
 }
 
 header h1 {
-    flex-grow: 1;
-    /* Allow the title to take up available space */
-    text-align: center;
-    /* Center the text within the h1 */
+    font-size: 1.5rem;
+    font-weight: 700;
     margin: 0;
-    /* Remove any default margins */
+    background: linear-gradient(135deg, #fff 0%, #a0a0b0 100%);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    letter-spacing: -0.5px;
 }
 
 #manage-players-btn {
-    background-color: transparent;
-    color: white;
-    border: none;
+    background: var(--glass-bg);
+    border: 1px solid var(--glass-border);
+    color: var(--text-primary);
+    width: 44px;
+    height: 44px;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
     cursor: pointer;
-    font-size: 1.5em;
-    /* Make the icon larger */
-    padding: 0;
-    width: 40px;
-    /* Give the button a fixed width for layout stability */
+    transition: all 0.2s ease;
+    font-size: 1.2rem;
 }
 
+#manage-players-btn:hover {
+    background: var(--glass-highlight);
+    transform: rotate(45deg);
+}
 
-
+/* Main Layout */
 main {
-    /* main itself won't carry the centered card styles to keep header full-width */
-    padding: 0;
+    padding: var(--spacing-md) var(--spacing-sm);
+    min-height: calc(100vh - 80px);
 }
 
-/* Centered card/container inside main */
 .app-container {
-    padding: 15px;
-    max-width: 900px;
-    width: calc(100% - 30px);
-    /* Responsive width on small screens */
-    margin: 20px auto;
-    /* Center horizontally */
-    background-color: #fff;
-    box-shadow: 0 0 8px rgba(0, 0, 0, 0.1);
-    border-radius: 6px;
-    box-sizing: border-box;
+    max-width: 600px;
+    margin: 0 auto;
+    width: 100%;
 }
 
 section {
-    margin-bottom: 10px;
+    margin-bottom: var(--spacing-lg);
 }
 
-h2 {
-    color: #0056b3;
-    border-bottom: 1px solid #eee;
-    /* Thinner border */
-    padding-bottom: 8px;
-    margin-bottom: 15px;
-}
-
+/* Dropdown styling */
 #player-dropdown {
     width: 100%;
-    padding: 8px;
-    /* Reduced padding */
-    border-radius: 3px;
-    border: 1px solid #ddd;
-    font-size: 0.9em;
-    /* Reduced font size */
-    margin-bottom: 6px;
-    /* Decreased margin below dropdown */
+    padding: 16px;
+    background: var(--glass-bg);
+    border: 1px solid var(--glass-border);
+    border-radius: var(--input-radius);
+    color: var(--text-primary);
+    font-size: 1rem;
+    font-family: inherit;
+    appearance: none;
+    -webkit-appearance: none;
+    background-image: url("data:image/svg+xml;charset=UTF-8,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3e%3cpolyline points='6 9 12 15 18 9'%3e%3c/polyline%3e%3c/svg%3e");
+    background-repeat: no-repeat;
+    background-position: right 16px center;
+    background-size: 16px;
+    transition: all 0.3s ease;
+    cursor: pointer;
+    box-shadow: 0 4px 20px rgba(0,0,0,0.1);
+}
+
+#player-dropdown:focus {
+    outline: none;
+    border-color: var(--accent-primary);
+    box-shadow: 0 0 0 4px rgba(112, 0, 255, 0.2);
+    background-color: rgba(255, 255, 255, 0.1);
+}
+
+/* Match Cards */
+#matches-container {
+    display: flex;
+    flex-direction: column;
+    gap: var(--spacing-md);
 }
 
 .match-card {
-    background-color: #f9f9f9;
-    border: 1px solid #eee;
-    border-radius: 4px;
-    padding: 10px;
-    /* Reduced padding */
-    margin-bottom: 0;
-    /* Remove padding between cards */
-    display: flex;
-    flex-direction: column;
+    background: linear-gradient(145deg, rgba(255,255,255,0.07) 0%, rgba(255,255,255,0.03) 100%);
+    backdrop-filter: blur(20px);
+    -webkit-backdrop-filter: blur(20px);
+    border: 1px solid var(--glass-border);
+    border-radius: var(--card-radius);
+    padding: var(--spacing-md);
+    position: relative;
+    overflow: hidden;
+    transition: transform 0.2s ease, box-shadow 0.2s ease;
 }
 
-.match-card+.match-card {
-    margin-top: 8px;
-    /* Reduced margin between cards */
+.match-card:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 8px 32px rgba(0,0,0,0.2);
+    border-color: var(--glass-highlight);
 }
 
-.match-card h3.match-date-title {
-    font-size: 1.1em;
-    margin-bottom: 8px;
-    /* Reduced spacing below teams line */
-    color: #333;
+.match-date-title {
+    font-size: 1.4rem;
+    margin: 0 0 var(--spacing-xs) 0;
+    font-weight: 700;
 }
 
-.match-card p.match-details {
-    font-size: 0.8em;
-    margin: 4px 0 14px 0;
-    /* Small top margin, larger bottom margin for spacing below location */
-    color: #555;
+.match-details {
+    color: var(--text-secondary);
+    font-size: 0.95rem;
+    margin-bottom: var(--spacing-sm) !important;
 }
 
-.match-card h3 {
-    margin-top: 0;
-    color: #333;
+.match-details a {
+    color: var(--accent-secondary);
+    text-decoration: none;
+    border-bottom: 1px dashed var(--accent-secondary);
+    transition: all 0.2s;
 }
 
-.match-card p {
-    margin: 5px 0;
+.match-details a:hover {
+    color: #fff;
+    border-bottom-style: solid;
 }
 
-.match-card .match-details:last-of-type {
-    margin-bottom: 10px;
-    /* Small margin under location line */
-}
-
-.attendance-options label {
-    margin-right: 15px;
-    cursor: pointer;
-}
-
-.attendance-options input[type="radio"] {
-    margin-right: 5px;
-}
-
-.attendance-options button {
-    background-color: #007bff;
-    color: white;
-    padding: 8px 15px;
-    border: none;
-    border-radius: 4px;
-    cursor: pointer;
-    font-size: 0.9em;
-    margin-top: 10px;
-}
-
-.attendance-options button:hover {
-    background-color: #0056b3;
-}
-
-.status-present {
-    color: green;
-    font-weight: bold;
-}
-
-.status-notpresent {
-    color: red;
-    font-weight: bold;
-}
-
-.status-maybe {
-    color: orange;
-    font-weight: bold;
-}
-
-.all-player-attendance {
-    margin-top: 20px;
-    padding-top: 15px;
-    border-top: 1px solid #eee;
-}
-
-.all-player-attendance h4 {
-    margin-bottom: 10px;
-    color: #0056b3;
-}
-
+/* Attendance List */
 .player-attendance-list {
     display: flex;
     flex-wrap: wrap;
     gap: 8px;
-    /* Reduced gap */
-    margin-bottom: 10px;
-    /* Reduced margin */
+    margin-top: var(--spacing-sm);
 }
 
 .player-attendance-item {
-    padding: 4px 6px;
-    border-radius: 12px;
-    color: white;
-    font-size: 0.65em;
-    font-weight: bold;
-    text-align: center;
-    flex: 1 1 calc(20% - 8px);
-    /* 5 items per row on mobile, accounting for gap */
-    box-sizing: border-box;
-    max-width: calc(20% - 8px);
+    padding: 8px 14px;
+    border-radius: 99px;
+    font-size: 0.85rem;
+    font-weight: 600;
+    transition: all 0.2s ease;
+    border: 1px solid transparent;
+    cursor: default;
+    background: rgba(255,255,255,0.05); /* Default Unknown */
+    color: var(--text-secondary);
 }
 
-/* Media query for desktop */
-@media (min-width: 768px) {
-    .player-attendance-list {
-        flex-wrap: nowrap;
-        /* Prevent wrapping on desktop */
-        overflow-x: auto;
-        /* Allow horizontal scrolling if needed */
-    }
-
-    .player-attendance-item {
-        flex: 0 0 auto;
-        /* Don't grow or shrink, take up natural width */
-        max-width: none;
-    }
+/* Status colors */
+.status-present {
+    background: rgba(0, 255, 170, 0.15);
+    color: var(--accent-secondary);
+    border-color: rgba(0, 255, 170, 0.3);
 }
 
-.player-attendance-item.status-present {
-    background-color: #28a745;
-    /* Green */
+.status-maybe {
+    background: rgba(255, 187, 0, 0.15);
+    color: #ffbb00;
+    border-color: rgba(255, 187, 0, 0.3);
 }
 
-.player-attendance-item.status-maybe {
-    background-color: #ffc107;
-    /* Yellow */
-    color: #333;
-    /* Darker text for contrast */
+.status-notpresent {
+    background: rgba(255, 50, 50, 0.15);
+    color: #ff3232;
+    border-color: rgba(255, 50, 50, 0.3);
 }
 
-.player-attendance-item.status-notpresent {
-    background-color: #dc3545;
-    /* Red */
+.status-unknown {
+    opacity: 0.6;
 }
 
-.player-attendance-item.status-unknown {
-    background-color: #6c757d;
-    /* Grey */
+/* Selected Player Tile */
+.selected-player-tile {
+    position: relative;
+    z-index: 10;
+    box-shadow: 0 0 15px currentColor;
+    border-width: 2px;
+    cursor: pointer !important;
+    animation: pulse-glow 2s infinite;
 }
 
-.your-attendance-section {
-    margin-top: 20px;
-    padding-top: 15px;
-    border-top: 1px solid #eee;
+@keyframes pulse-glow {
+    0% { box-shadow: 0 0 10px currentColor; }
+    50% { box-shadow: 0 0 20px currentColor, 0 0 5px white; }
+    100% { box-shadow: 0 0 10px currentColor; }
 }
 
-/* Popup Styles */
+/* Popup Overlay */
+.popup-overlay {
+    background: rgba(0, 0, 0, 0.6);
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+    z-index: 1000;
+    animation: fade-in 0.3s ease;
+}
+
+@keyframes fade-in {
+    from { opacity: 0; }
+    to { opacity: 1; }
+}
+
 .popup-content {
-    background: #fff;
-    padding: 12px;
-    /* More compact padding */
-    border-radius: 6px;
-    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.2);
-    text-align: center;
-    max-width: 300px;
-    /* Reduced max-width */
+    background: #1a1a24;
+    border: 1px solid var(--glass-border);
+    border-radius: var(--card-radius);
+    padding: var(--spacing-lg);
     width: 90%;
-    max-height: 80vh;
-    /* allow popup content to grow up to 80% of viewport height */
-    overflow: auto;
-    /* ensure internal content can scroll if needed */
+    max-width: 320px;
+    box-shadow: 0 20px 50px rgba(0,0,0,0.5);
+    animation: slide-up 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+@keyframes slide-up {
+    from { transform: translateY(50px) scale(0.9); opacity: 0; }
+    to { transform: translateY(0) scale(1); opacity: 1; }
 }
 
 .popup-content h3 {
+    color: var(--text-primary);
     margin-top: 0;
-    color: #0056b3;
-    margin-bottom: 15px;
+    font-size: 1.2rem;
+    text-align: center;
 }
 
 .popup-options {
     display: flex;
     flex-direction: column;
-    gap: 8px;
-    /* Reduced gap */
+    gap: var(--spacing-sm);
 }
 
 .popup-option-btn {
-    background-color: #007bff;
-    color: white;
-    padding: 10px 15px;
-    /* Reduced padding */
+    padding: 14px;
     border: none;
-    border-radius: 4px;
-    cursor: pointer;
-    font-size: 0.9em;
-    /* Reduced font size */
-    transition: background-color 0.2s ease;
-}
-
-/* Popup overlay styles */
-.popup-overlay {
-    position: fixed;
-    top: 0;
-    left: 0;
-    width: 100vw;
-    height: 100vh;
-    background: rgba(0, 0, 0, 0.5);
-    display: none;
-    /* Hidden by default */
-    align-items: center;
-    justify-content: center;
-    z-index: 1000;
-}
-
-/* Popup content styles (assuming a child div with class 'popup-content') */
-#add-player-btn:hover {
-    background-color: #218838;
-}
-
-/* New Player Management Popup Styles */
-#manage-players-popup .popup-content {
-    display: flex;
-    flex-direction: column;
-    position: relative;
-    /* For positioning the close button */
-    padding: 10px;
-    /* slightly smaller inner padding */
-    height: 85vh;
-    /* explicit height for manage players popup to take 80% of viewport */
-    max-width: 85vw;
-    /* allow a wider popup for the manage players view */
-    width: min(95%, 700px);
-}
-
-#manage-players-popup .close-popup-btn {
-    position: absolute;
-    top: 10px;
-    right: 10px;
-    background: transparent;
-    border: none;
-    font-size: 1.5em;
-    cursor: pointer;
-}
-
-#manage-players-popup .scrollable-list {
-    flex: 1 1 auto;
-    overflow-y: auto;
-    padding: 8px;
-    /* compact list padding */
-    /* ensure the list can shrink/grow inside the fixed-height popup */
-}
-
-#manage-players-popup .add-player-form {
-    flex-shrink: 0;
-    padding: 8px;
-    background-color: #f1f1f1;
-    display: flex;
-    gap: 8px;
-    width: 100%;
-    box-sizing: border-box;
-}
-
-/* Player management popup styles - compact rows */
-.scrollable-list {
-    overflow-y: auto;
-    padding: 0;
-    margin: 0 0 8px 0;
-}
-
-.player-item {
-    position: relative;
-    display: flex;
-    align-items: center;
-    padding: 4px 8px;
-    /* reduced padding */
-    border-bottom: 1px solid #eee;
-    min-height: 32px;
-    /* reduced row height */
-    box-sizing: border-box;
-}
-
-.player-name {
-    position: absolute;
-    left: 50%;
-    transform: translateX(-50%);
+    border-radius: var(--btn-radius);
     font-weight: 600;
-    color: #333;
-    pointer-events: none;
-    /* name is not interactive */
-    z-index: 2;
-    /* ensure name renders above action buttons */
-    max-width: calc(100% - 100px);
-    /* leave room for actions on the right */
-    text-align: center;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-    font-size: 0.95em;
-    /* slightly smaller text */
-}
-
-.player-actions {
-    margin-left: auto;
-    display: flex;
-    gap: 6px;
-    z-index: 1;
-    /* place actions below the centered name */
-}
-
-.icon-btn {
-    background: transparent;
-    border: none;
+    font-size: 1rem;
     cursor: pointer;
-    padding: 4px;
-    /* smaller touch area */
-    border-radius: 4px;
-    font-size: 0.95rem;
+    transition: transform 0.1s;
 }
 
-.icon-btn:hover {
-    background: rgba(0, 0, 0, 0.06);
+.popup-option-btn:active {
+    transform: scale(0.96);
 }
 
-.close-popup-btn {
-    position: absolute;
-    top: 6px;
-    right: 10px;
-    background: transparent;
-    border: none;
-    font-size: 1.2rem;
-    cursor: pointer;
+.popup-option-btn[data-status="Present"] {
+    background: var(--accent-secondary);
+    color: #000;
 }
 
-.add-player-form {
-    display: flex;
-    gap: 6px;
-    align-items: center;
+.popup-option-btn[data-status="Maybe"] {
+    background: #ffbb00;
+    color: #000;
 }
 
-.add-player-form input[type="text"] {
-    flex: 1;
-    padding: 6px;
-    border: 1px solid #ddd;
-    border-radius: 4px;
-    font-size: 0.95em;
-}
-
-.add-player-form button#add-player-btn {
-    padding: 6px 8px;
-    border-radius: 4px;
-    border: none;
-    background: #007bff;
+.popup-option-btn[data-status="NotPresent"] {
+    background: var(--accent-tertiary);
     color: #fff;
-    cursor: pointer;
-    font-size: 0.95em;
 }
 
-/* Utility: visually-hidden for accessible labels */
-.visually-hidden {
-    position: absolute !important;
-    width: 1px;
-    height: 1px;
-    padding: 0;
-    margin: -1px;
-    overflow: hidden;
-    /* ensure internal content can scroll if needed */
-}
-
-.popup-content h3 {
-    margin-top: 0;
-    color: #0056b3;
-    margin-bottom: 15px;
-}
-
-.popup-options {
-    display: flex;
-    flex-direction: column;
-    gap: 8px;
-    /* Reduced gap */
-}
-
-.popup-option-btn {
-    background-color: #007bff;
-    color: white;
-    padding: 10px 15px;
-    /* Reduced padding */
-    border: none;
-    border-radius: 4px;
-    cursor: pointer;
-    font-size: 0.9em;
-    /* Reduced font size */
-    transition: background-color 0.2s ease;
-}
-
-/* Popup overlay styles */
-.popup-overlay {
-    position: fixed;
-    top: 0;
-    left: 0;
-    width: 100vw;
-    height: 100vh;
-    background: rgba(0, 0, 0, 0.5);
-    display: none;
-    /* Hidden by default */
-    align-items: center;
-    justify-content: center;
-    z-index: 1000;
-}
-
-/* Popup content styles (assuming a child div with class 'popup-content') */
-#add-player-btn:hover {
-    background-color: #218838;
-}
-
-/* New Player Management Popup Styles */
-#manage-players-popup .popup-content {
-    display: flex;
-    flex-direction: column;
-    position: relative;
-    /* For positioning the close button */
-    padding: 10px;
-    /* slightly smaller inner padding */
-    height: 85vh;
-    /* explicit height for manage players popup to take 80% of viewport */
-    max-width: 85vw;
-    /* allow a wider popup for the manage players view */
-    width: min(95%, 700px);
-}
-
-#manage-players-popup .close-popup-btn {
-    position: absolute;
-    top: 10px;
-    right: 10px;
-    background: transparent;
-    border: none;
-    font-size: 1.5em;
-    cursor: pointer;
-}
-
-#manage-players-popup .scrollable-list {
-    flex: 1 1 auto;
-    overflow-y: auto;
-    padding: 8px;
-    /* compact list padding */
-    /* ensure the list can shrink/grow inside the fixed-height popup */
-}
-
-#manage-players-popup .add-player-form {
-    flex-shrink: 0;
-    padding: 8px;
-    background-color: #f1f1f1;
-    display: flex;
-    gap: 8px;
-    width: 100%;
-    box-sizing: border-box;
-}
-
-/* Player management popup styles - compact rows */
-.scrollable-list {
-    overflow-y: auto;
-    padding: 0;
-    margin: 0 0 8px 0;
-}
-
-.player-item {
-    position: relative;
-    display: flex;
-    align-items: center;
-    padding: 4px 8px;
-    /* reduced padding */
-    border-bottom: 1px solid #eee;
-    min-height: 32px;
-    /* reduced row height */
-    box-sizing: border-box;
-}
-
-.player-name {
-    position: absolute;
-    left: 50%;
-    transform: translateX(-50%);
-    font-weight: 600;
-    color: #333;
-    pointer-events: none;
-    /* name is not interactive */
-    z-index: 2;
-    /* ensure name renders above action buttons */
-    max-width: calc(100% - 100px);
-    /* leave room for actions on the right */
-    text-align: center;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-    font-size: 0.95em;
-    /* slightly smaller text */
-}
-
-.player-actions {
-    margin-left: auto;
-    display: flex;
-    gap: 6px;
-    z-index: 1;
-    /* place actions below the centered name */
-}
-
-.icon-btn {
-    background: transparent;
-    border: none;
-    cursor: pointer;
-    padding: 4px;
-    /* smaller touch area */
-    border-radius: 4px;
-    font-size: 0.95rem;
-}
-
-.icon-btn:hover {
-    background: rgba(0, 0, 0, 0.06);
-}
-
-.close-popup-btn {
-    position: absolute;
-    top: 6px;
-    right: 10px;
-    background: transparent;
-    border: none;
-    font-size: 1.2rem;
-    cursor: pointer;
-}
-
-.add-player-form {
-    display: flex;
-    gap: 6px;
-    align-items: center;
-}
-
-.add-player-form input[type="text"] {
-    flex: 1;
-    padding: 6px;
-    border: 1px solid #ddd;
-    border-radius: 4px;
-    font-size: 0.95em;
-}
-
-.add-player-form button#add-player-btn {
-    padding: 6px 8px;
-    border-radius: 4px;
-    border: none;
-    background: #007bff;
-    color: #fff;
-    cursor: pointer;
-    font-size: 0.95em;
-}
-
-/* Utility: visually-hidden for accessible labels */
-.visually-hidden {
-    position: absolute !important;
-    width: 1px;
-    height: 1px;
-    padding: 0;
-    margin: -1px;
-    overflow: hidden;
-    clip: rect(0 0 0 0);
-    white-space: nowrap;
-    border: 0;
-}
-
-/* Scroll Lock */
-body.no-scroll {
-    overflow: hidden;
-}
-
-/* Fullscreen Popup */
+/* Fullscreen Popup (Manage Players) */
 .fullscreen-popup-content {
-    background-color: #fff;
-    padding: 2rem;
-    border-radius: 12px;
-    width: 90%;
-    max-width: 1000px;
-    max-height: 90vh;
-    overflow-y: auto;
-    padding: 10px 15px;
-    /* Reduced padding */
-    border: none;
-    border-radius: 4px;
-    cursor: pointer;
-    font-size: 0.9em;
-    /* Reduced font size */
-    transition: background-color 0.2s ease;
-}
-
-/* Popup overlay styles */
-.popup-overlay {
-    position: fixed;
-    top: 0;
-    left: 0;
-    width: 100vw;
-    height: 100vh;
-    background: rgba(0, 0, 0, 0.5);
-    display: none;
-    /* Hidden by default */
-    align-items: center;
-    justify-content: center;
-    z-index: 1000;
-}
-
-/* Popup content styles (assuming a child div with class 'popup-content') */
-#add-player-btn:hover {
-    background-color: #218838;
-}
-
-/* New Player Management Popup Styles */
-#manage-players-popup .popup-content {
-    display: flex;
-    flex-direction: column;
-    position: relative;
-    /* For positioning the close button */
-    padding: 10px;
-    /* slightly smaller inner padding */
-    height: 85vh;
-    /* explicit height for manage players popup to take 80% of viewport */
-    max-width: 85vw;
-    /* allow a wider popup for the manage players view */
-    width: min(95%, 700px);
-}
-
-#manage-players-popup .close-popup-btn {
-    position: absolute;
-    top: 10px;
-    right: 10px;
-    background: transparent;
-    border: none;
-    font-size: 1.5em;
-    cursor: pointer;
-}
-
-#manage-players-popup .scrollable-list {
-    flex: 1 1 auto;
-    overflow-y: auto;
-    padding: 8px;
-    /* compact list padding */
-    /* ensure the list can shrink/grow inside the fixed-height popup */
-}
-
-#manage-players-popup .add-player-form {
-    flex-shrink: 0;
-    padding: 8px;
-    background-color: #f1f1f1;
-    display: flex;
-    gap: 8px;
+    background: #13131a;
     width: 100%;
-    box-sizing: border-box;
-}
-
-/* Player management popup styles - compact rows */
-.scrollable-list {
-    overflow-y: auto;
-    padding: 0;
-    margin: 0 0 8px 0;
-}
-
-.player-item {
-    position: relative;
-    display: flex;
-    align-items: center;
-    padding: 4px 8px;
-    /* reduced padding */
-    border-bottom: 1px solid #eee;
-    min-height: 32px;
-    /* reduced row height */
-    box-sizing: border-box;
-}
-
-.player-name {
-    position: absolute;
-    left: 50%;
-    transform: translateX(-50%);
-    font-weight: 600;
-    color: #333;
-    pointer-events: none;
-    /* name is not interactive */
-    z-index: 2;
-    /* ensure name renders above action buttons */
-    max-width: calc(100% - 100px);
-    /* leave room for actions on the right */
-    text-align: center;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-    font-size: 0.95em;
-    /* slightly smaller text */
-}
-
-.player-actions {
-    margin-left: auto;
-    display: flex;
-    gap: 6px;
-    z-index: 1;
-    /* place actions below the centered name */
-}
-
-.icon-btn {
-    background: transparent;
-    border: none;
-    cursor: pointer;
-    padding: 4px;
-    /* smaller touch area */
-    border-radius: 4px;
-    font-size: 0.95rem;
-}
-
-.icon-btn:hover {
-    background: rgba(0, 0, 0, 0.06);
-}
-
-.close-popup-btn {
-    position: absolute;
-    top: 6px;
-    right: 10px;
-    background: transparent;
-    border: none;
-    font-size: 1.2rem;
-    cursor: pointer;
-}
-
-.add-player-form {
-    display: flex;
-    gap: 6px;
-    align-items: center;
-}
-
-.add-player-form input[type="text"] {
-    flex: 1;
-    padding: 6px;
-    border: 1px solid #ddd;
-    border-radius: 4px;
-    font-size: 0.95em;
-}
-
-.add-player-form button#add-player-btn {
-    padding: 6px 8px;
-    border-radius: 4px;
-    border: none;
-    background: #007bff;
-    color: #fff;
-    cursor: pointer;
-    font-size: 0.95em;
-}
-
-/* Utility: visually-hidden for accessible labels */
-.visually-hidden {
-    position: absolute !important;
-    width: 1px;
-    height: 1px;
-    padding: 0;
-    margin: -1px;
-    overflow: hidden;
-    clip: rect(0 0 0 0);
-    white-space: nowrap;
-    border: 0;
-}
-
-/* Scroll Lock */
-body.no-scroll {
-    overflow: hidden;
-}
-
-/* Fullscreen Popup */
-.fullscreen-popup-content {
-    background-color: #fff;
-    padding: 2rem;
-    border-radius: 12px;
-    width: 90%;
-    max-width: 1000px;
-    max-height: 90vh;
-    overflow-y: auto;
-    box-shadow: 0 4px 20px rgba(0, 0, 0, 0.3);
+    height: 100vh;
+    max-width: none;
+    border-radius: 0;
     display: flex;
     flex-direction: column;
-}
-
-/* Mobile Optimization for Popup */
-@media (max-width: 600px) {
-    .fullscreen-popup-content {
-        padding: 0.5rem;
-        /* Allow wrapping */
-        word-break: break-word;
-        /* Break long words if needed */
-        overflow: visible;
-        /* Show full content */
-        text-overflow: clip;
-    }
-
-    /* Hide edit pencil on mobile to save space/avoid clutter */
-    .name-cell:hover::after {
-        display: none;
-    }
+    padding: 0;
 }
 
 .popup-header {
+    padding: var(--spacing-md);
+    border-bottom: 1px solid var(--glass-border);
+    background: rgba(19, 19, 26, 0.95);
     display: flex;
-    justify-content: space-between;
-    align-items: center;
-    margin-bottom: 1.5rem;
+    justify-content: flex-end;
 }
 
-.header-actions {
-    display: flex;
-    gap: 1rem;
-    align-items: center;
+.close-popup-btn {
+    background: none;
+    border: none;
+    color: var(--text-primary);
+    font-size: 2rem;
+    cursor: pointer;
+    opacity: 0.7;
+    transition: opacity 0.2s;
+    line-height: 1;
 }
 
-/* Table Styles */
+.close-popup-btn:hover {
+    opacity: 1;
+}
+
+/* Table in Popup */
 .table-container {
-    overflow-x: auto;
+    flex: 1;
+    overflow-y: auto;
+    padding: var(--spacing-sm);
 }
 
-#player-management-table {
+table {
     width: 100%;
     border-collapse: collapse;
-    color: #333;
-    table-layout: fixed;
 }
 
-#player-management-table th,
-#player-management-table td {
-    padding: 0.8rem;
+th, td {
+    padding: 12px;
     text-align: left;
-    border-bottom: 1px solid #eee;
-    vertical-align: middle;
+    border-bottom: 1px solid var(--glass-border);
 }
 
-#player-management-table th {
-    background-color: #f9f9f9;
+th {
+    color: var(--text-secondary);
     font-weight: 600;
-    text-align: center;
+    position: sticky;
+    top: 0;
+    background: #13131a;
+    z-index: 10;
 }
 
-#player-management-table th:first-child {
-    text-align: left;
-}
-
-.name-cell {
-    cursor: pointer;
-    position: relative;
-    width: auto;
-}
-
-.name-cell:hover::after {
-    content: '✎';
-    position: absolute;
-    right: 10px;
-    opacity: 0.5;
-}
-
-/* Desktop Defaults */
-.team-cell {
-    cursor: pointer;
-    text-align: center !important;
-    font-size: 1.2rem;
-    transition: background-color 0.2s;
-    width: 80px;
-    /* Desktop width */
-}
-
-.team-cell:hover {
-    background-color: #f0f0f0;
+td input.inline-edit-input {
+    background: rgba(255,255,255,0.05);
+    border: 1px solid var(--glass-border);
+    color: #fff;
+    padding: 8px;
+    border-radius: 6px;
+    width: 100%;
 }
 
 .team-check {
-    color: #28a745;
-    font-weight: bold;
-}
-
-.delete-cell {
-    width: 50px;
-    /* Desktop width */
-    text-align: center !important;
+    color: var(--accent-secondary);
+    font-size: 1.2rem;
 }
 
 .delete-btn {
     background: none;
     border: none;
-    color: #ff6b6b;
-    font-size: 1.2rem;
+    color: var(--accent-tertiary);
+    font-size: 1.5rem;
     cursor: pointer;
-    padding: 0;
-    line-height: 1;
-    opacity: 0.7;
-    transition: opacity 0.2s;
 }
 
-.delete-btn:hover {
-    opacity: 1;
-    color: #dc3545;
-}
-
-.inline-edit-input {
-    background: #fff;
-    border: 1px solid #007bff;
-    color: #333;
-    padding: 0.5rem;
-    border-radius: 4px;
-    width: 100%;
-    font-size: inherit;
-    box-sizing: border-box;
-}
-
-.placeholder-text {
-    color: #888;
-    font-style: italic;
-}
-
-/* Mobile Optimization Overrides */
+/* Mobile Tweaks */
 @media (max-width: 600px) {
-    .fullscreen-popup-content {
-        padding: 0.5rem;
-        width: 98%;
-        max-height: 98vh;
+    :root {
+        --card-radius: 20px;
+        --spacing-md: 20px;
     }
+    
+    header h1 {
+        font-size: 1.25rem;
+    }
+    
+    .match-date-title {
+        font-size: 1.2rem;
+    }
+}
 
-    #player-management-table th,
-    #player-management-table td {
-        padding: 0.5rem 0;
-        /* Zero horizontal padding on mobile */
-        font-size: 0.85rem;
-    }
-
-    .team-cell {
-        font-size: 1rem;
-        width: 20px;
-        /* Ultra thin on mobile */
-        padding-left: 0 !important;
-        padding-right: 0 !important;
-    }
-
-    .delete-cell {
-        width: 15px;
-        /* Ultra thin on mobile */
-        padding-right: 0 !important;
-        padding-left: 0 !important;
-    }
-
-    .name-cell {
-        width: auto;
-        white-space: normal;
-        word-break: break-word;
-        overflow: visible;
-        text-overflow: clip;
-        padding-left: 4px !important;
-        /* Little bit of padding for name */
-    }
-
-    /* Hide edit pencil on mobile */
-    .name-cell:hover::after {
-        display: none;
-    }
+/* Loading / Empty States */
+#matches-container p {
+    text-align: center;
+    color: var(--text-secondary);
+    padding: var(--spacing-lg);
+    background: var(--glass-bg);
+    border-radius: var(--card-radius);
 }
