@@ -3,15 +3,28 @@
 
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
     <title>Football Tracker</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;600;700&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="style.css">
 </head>
 
 <body>
+    <div class="background-blobs">
+        <div class="blob blob-1"></div>
+        <div class="blob blob-2"></div>
+        <div class="blob blob-3"></div>
+    </div>
+    
     <header>
-        <h1>Aanduiden zo 👇</h1>
-        <button id="manage-players-btn">⚙️</button>
+        <div class="header-content">
+            <h1>Aanduiden zo 👇</h1>
+            <button id="manage-players-btn" aria-label="Manage Players">
+                <span class="icon">⚙️</span>
+            </button>
+        </div>
     </header>
     <main>
         <div class="app-container">
