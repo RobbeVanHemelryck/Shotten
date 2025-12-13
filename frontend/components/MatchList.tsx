@@ -223,18 +223,37 @@ export default function MatchList({ playerId, onLogout }: MatchListProps) {
                 currentPlayerId={playerId}
                 allPlayers={players}
                 onClose={() => setSelectedMatch(null)}
-                onUpdate={() => {
-                    loadData();
-                    // Keep modal open, just refresh data? Or close?
-                    // Typically if I update attendance in modal, I want to see it update in modal.
-                    // MatchCard logic calls onUpdate. MatchDetailsModal passes it through.
-                    // But wait, if I update matches in loadData, selectedMatch object reference might be stale.
-                    // I need to update selectedMatch as well.
-                    // Actually, let's just close it or refetch.
-                    // Better: updating selectedMatch with new data from matches list.
-                    // For now simplest: refetch matches, and we might need to find the match again.
+                onUpdate={async () => {
+                    // Reload all data
+                    try {
+                        const [matchesData, playersData] = await Promise.all([
+                            fetchMatches(playerId),
+                            fetchPlayers()
+                        ]);
+
+                        // Sort by Date
+                        matchesData.sort((a: any, b: any) => {
+                            const dateA = new Date(a.date);
+                            const dateB = new Date(b.date);
+                            return dateA.getTime() - dateB.getTime();
+                        });
+
+                        setMatches(matchesData);
+                        setPlayers(playersData);
+
+                        // Update selectedMatch with the new data from the refreshed matches list
+                        if (selectedMatch) {
+                            const updatedMatch = matchesData.find((m: any) => m.id === selectedMatch.id);
+                            if (updatedMatch) {
+                                setSelectedMatch(updatedMatch);
+                            }
+                        }
+                    } catch (e) {
+                        console.error(e);
+                    }
                 }}
             />
         </div>
     );
 }
+
