@@ -18,6 +18,7 @@ export default function MatchList({ playerId, onLogout }: MatchListProps) {
     const [matches, setMatches] = useState<any[]>([]);
     const [players, setPlayers] = useState<any[]>([]);
     const [loading, setLoading] = useState(true);
+    const [error, setError] = useState(false);
     const [isManagementOpen, setIsManagementOpen] = useState(false);
     const [showAllUpcoming, setShowAllUpcoming] = useState(false);
     const [showHistory, setShowHistory] = useState(false);
@@ -26,6 +27,7 @@ export default function MatchList({ playerId, onLogout }: MatchListProps) {
 
     const loadData = async () => {
         try {
+            setError(false);
             const [matchesData, playersData] = await Promise.all([
                 fetchMatches(playerId),
                 fetchPlayers()
@@ -43,6 +45,7 @@ export default function MatchList({ playerId, onLogout }: MatchListProps) {
             setLoading(false);
         } catch (e) {
             console.error(e);
+            setError(true);
             setLoading(false);
         }
     };
@@ -54,6 +57,32 @@ export default function MatchList({ playerId, onLogout }: MatchListProps) {
     if (loading) return (
         <div className="flex items-center justify-center min-h-[50vh]">
             <span className="loader"></span>
+        </div>
+    );
+
+    // Funny error state for offline/API failure
+    if (error) return (
+        <div className="max-w-7xl mx-auto p-4">
+            <div className="glass p-8 rounded-3xl text-center min-h-[60vh] flex flex-col items-center justify-center">
+                <div className="text-8xl mb-6 animate-bounce">👻</div>
+                <h2 className="text-2xl font-bold text-white mb-2">Professional Ghost Mode</h2>
+                <p className="text-xs text-gray-500 uppercase tracking-widest mb-6">Activated</p>
+                <p className="text-gray-400 mb-2">Geen internet verbinding gevonden...</p>
+                <div className="bg-warning/10 border border-warning/20 rounded-xl px-4 py-3 my-4">
+                    <p className="text-warning text-sm">Ben je de WiFi aan het ghosten? 👀</p>
+                    <p className="text-warning/60 text-xs mt-1">Dat is -100 Shotten punten!</p>
+                </div>
+                <button
+                    onClick={() => { setLoading(true); loadData(); }}
+                    className="mt-6 px-6 py-3 bg-gradient-to-r from-primary to-accent text-black font-bold rounded-xl hover:scale-105 transition-transform"
+                >
+                    🔄 Probeer Opnieuw
+                </button>
+                <div className="mt-8 pt-6 border-t border-white/10">
+                    <p className="text-xs text-gray-600 uppercase tracking-wider">Je offline score</p>
+                    <p className="text-3xl font-black bg-clip-text text-transparent bg-gradient-to-r from-danger to-warning">-∞</p>
+                </div>
+            </div>
         </div>
     );
 
@@ -122,9 +151,9 @@ export default function MatchList({ playerId, onLogout }: MatchListProps) {
                 transition={{ duration: 0.5 }}
                 className="space-y-0"
             >
-                {/* Hero Section - Full viewport height */}
+                {/* Hero Section - Scrollable on mobile, full height on desktop */}
                 {heroMatch ? (
-                    <section className="h-[calc(100dvh-200px)] md:h-[calc(100dvh-220px)] mb-32 md:mb-24 relative">
+                    <section className="min-h-[calc(100dvh-180px)] md:min-h-[calc(100dvh-200px)] mb-28 md:mb-20 relative p-1">
                         <MatchCard
                             match={heroMatch}
                             currentPlayerId={playerId}
@@ -135,7 +164,7 @@ export default function MatchList({ playerId, onLogout }: MatchListProps) {
                         />
                         <button
                             onClick={scrollToUpcoming}
-                            className="absolute -bottom-12 left-1/2 -translate-x-1/2 text-white/50 hover:text-white transition-colors animate-bounce p-2"
+                            className="absolute -bottom-10 left-1/2 -translate-x-1/2 text-white/50 hover:text-white transition-colors animate-bounce p-2 z-10"
                             aria-label="Scroll to upcoming matches"
                         >
                             <ChevronsDown size={28} />
