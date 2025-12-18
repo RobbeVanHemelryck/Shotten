@@ -1,12 +1,12 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useRef } from 'react';
 import { fetchMatches, fetchPlayers } from '@/lib/api';
 import MatchCard from './MatchCard';
 import Link from 'next/link';
 import MatchDetailsModal from './MatchDetailsModal';
 import PlayerManagement from './PlayerManagement';
-import { Settings, LogOut, BarChart2 } from 'lucide-react';
+import { Settings, LogOut, BarChart2, ChevronsDown } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 
 interface MatchListProps {
@@ -22,6 +22,7 @@ export default function MatchList({ playerId, onLogout }: MatchListProps) {
     const [showAllUpcoming, setShowAllUpcoming] = useState(false);
     const [showHistory, setShowHistory] = useState(false);
     const [selectedMatch, setSelectedMatch] = useState<any | null>(null);
+    const upcomingRef = useRef<HTMLElement>(null);
 
     const loadData = async () => {
         try {
@@ -72,12 +73,16 @@ export default function MatchList({ playerId, onLogout }: MatchListProps) {
     // Sort past matches descending (newest first)
     pastMatches.sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
 
+    const scrollToUpcoming = () => {
+        upcomingRef.current?.scrollIntoView({ behavior: 'smooth' });
+    };
+
     return (
-        <div className="max-w-7xl mx-auto p-4 md:p-8 pb-24">
+        <div className="max-w-7xl mx-auto p-2 md:p-4 pb-24">
             {/* Header */}
-            <header className="flex justify-between items-center mb-10 sticky top-4 z-40 bg-black/50 backdrop-blur-xl p-4 rounded-2xl border border-white/5 shadow-2xl">
+            <header className="flex justify-between items-center mb-8 sticky top-4 z-40 bg-black/50 backdrop-blur-xl p-4 rounded-2xl border border-white/5 shadow-2xl">
                 <div className="flex items-center gap-3">
-                    <div className="w-10 h-10 rounded-full bg-gradient-to-tr from-primary to-accent flex items-center justify-center font-bold text-white text-xl shadow-lg shadow-primary/20">
+                    <div className="w-10 h-10 rounded-full bg-gradient-to-tr from-primary to-accent flex items-center justify-center font-bold text-white text-xl shadow-lg shadow-primary/20 float-subtle">
                         S
                     </div>
                     <div>
@@ -115,11 +120,11 @@ export default function MatchList({ playerId, onLogout }: MatchListProps) {
                 initial={{ opacity: 0 }}
                 animate={{ opacity: 1 }}
                 transition={{ duration: 0.5 }}
-                className="space-y-12"
+                className="space-y-0"
             >
-                {/* Hero Section */}
+                {/* Hero Section - Full viewport height */}
                 {heroMatch ? (
-                    <section>
+                    <section className="h-[calc(100dvh-200px)] md:h-[calc(100dvh-220px)] mb-32 md:mb-24 relative">
                         <MatchCard
                             match={heroMatch}
                             currentPlayerId={playerId}
@@ -128,9 +133,16 @@ export default function MatchList({ playerId, onLogout }: MatchListProps) {
                             variant="hero"
                             onClick={() => setSelectedMatch(heroMatch)}
                         />
+                        <button
+                            onClick={scrollToUpcoming}
+                            className="absolute -bottom-12 left-1/2 -translate-x-1/2 text-white/50 hover:text-white transition-colors animate-bounce p-2"
+                            aria-label="Scroll to upcoming matches"
+                        >
+                            <ChevronsDown size={28} />
+                        </button>
                     </section>
                 ) : (
-                    <div className="glass p-10 rounded-3xl text-center">
+                    <div className="glass p-10 rounded-3xl text-center min-h-[calc(100dvh-120px)] flex flex-col justify-center">
                         <h2 className="text-2xl font-bold text-white mb-2">No upcoming matches</h2>
                         <p className="text-gray-400">Time to rest or schedule a new season!</p>
                     </div>
@@ -138,8 +150,8 @@ export default function MatchList({ playerId, onLogout }: MatchListProps) {
 
                 {/* Upcoming Matches Grid (Always Visible) */}
                 {upcomingMatches.length > 0 && (
-                    <section>
-                        <h2 className="text-sm font-bold text-gray-500 uppercase tracking-widest mb-6 px-2">Upcoming Matches</h2>
+                    <section ref={upcomingRef} className="scroll-mt-4 md:scroll-mt-6">
+                        <h2 className="text-sm font-bold text-gray-500 uppercase tracking-widest mb-2 px-2">Upcoming Matches</h2>
                         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
                             {upcomingMatches.map((match, i) => (
                                 <motion.div

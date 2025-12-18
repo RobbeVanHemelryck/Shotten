@@ -35,7 +35,7 @@ export default function RootLayout({
   return (
     <html lang="en">
       <body className={outfit.className}>
-        <div className="bg-gradient-mesh" />
+        <div className="bg-gradient-mesh-animated" />
         {children}
       </body>
     </html>

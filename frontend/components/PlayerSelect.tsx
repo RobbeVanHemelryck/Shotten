@@ -35,8 +35,34 @@ export default function PlayerSelect({ onSelect }: { onSelect: (id: number) => v
     };
 
     if (loading) return (
-        <div className="flex flex-col items-center justify-center min-h-screen">
-            <span className="loader"></span>
+        <div className="min-h-screen flex flex-col items-center justify-center p-6 relative z-10">
+            <div className="w-full max-w-md">
+                {/* Skeleton Header */}
+                <div className="text-center mb-10">
+                    <div className="skeleton h-6 w-32 mx-auto mb-4 rounded-full"></div>
+                    <div className="skeleton h-10 w-64 mx-auto mb-2"></div>
+                    <div className="skeleton h-5 w-48 mx-auto"></div>
+                </div>
+
+                {/* Skeleton Search */}
+                <div className="glass rounded-2xl p-2 mb-6">
+                    <div className="skeleton h-12 w-full"></div>
+                </div>
+
+                {/* Skeleton Player Cards */}
+                <div className="space-y-2">
+                    {[...Array(5)].map((_, i) => (
+                        <div
+                            key={i}
+                            className="bg-white/5 border border-white/5 rounded-xl p-4 flex items-center gap-4"
+                            style={{ animationDelay: `${i * 0.1}s` }}
+                        >
+                            <div className="skeleton w-10 h-10 rounded-full"></div>
+                            <div className="skeleton h-5 flex-1"></div>
+                        </div>
+                    ))}
+                </div>
+            </div>
         </div>
     );
 

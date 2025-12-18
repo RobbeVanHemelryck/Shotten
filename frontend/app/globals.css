@@ -129,3 +129,229 @@ body {
     transform: rotate(360deg);
   }
 }
+
+/* ============================================
+   🔥 ENHANCED UI ANIMATIONS & UTILITIES 🔥
+   ============================================ */
+
+/* Animated Gradient Background Mesh */
+@utility bg-gradient-mesh-animated {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100vw;
+  height: 100vh;
+  z-index: -1;
+  background:
+    radial-gradient(circle at 15% 50%, rgba(91, 33, 182, 0.15), transparent 25%),
+    radial-gradient(circle at 85% 30%, rgba(6, 182, 212, 0.15), transparent 25%),
+    radial-gradient(circle at 50% 80%, rgba(139, 92, 246, 0.1), transparent 30%);
+  pointer-events: none;
+  animation: mesh-float 20s ease-in-out infinite;
+}
+
+@keyframes mesh-float {
+
+  0%,
+  100% {
+    background-position: 0% 0%, 100% 0%, 50% 100%;
+  }
+
+  33% {
+    background-position: 10% 20%, 90% 10%, 40% 90%;
+  }
+
+  66% {
+    background-position: 5% 10%, 95% 20%, 60% 85%;
+  }
+}
+
+/* Glow Text Effect */
+@utility text-glow {
+  text-shadow: 0 0 20px rgba(139, 92, 246, 0.5), 0 0 40px rgba(139, 92, 246, 0.3);
+}
+
+@utility text-glow-cyan {
+  text-shadow: 0 0 20px rgba(6, 182, 212, 0.5), 0 0 40px rgba(6, 182, 212, 0.3);
+}
+
+/* Animated Gradient Border */
+@utility gradient-border {
+  position: relative;
+  background: linear-gradient(var(--card-bg), var(--card-bg)) padding-box,
+    linear-gradient(135deg, #5b21b6, #06b6d4, #8b5cf6, #5b21b6) border-box;
+  border: 2px solid transparent;
+  background-size: 100% 100%, 300% 300%;
+  animation: gradient-shift 4s ease infinite;
+}
+
+@keyframes gradient-shift {
+
+  0%,
+  100% {
+    background-position: 0% 0%, 0% 50%;
+  }
+
+  50% {
+    background-position: 0% 0%, 100% 50%;
+  }
+}
+
+/* Glowing Border Animation */
+@utility glow-border {
+  box-shadow:
+    0 0 5px rgba(139, 92, 246, 0.3),
+    0 0 20px rgba(139, 92, 246, 0.2),
+    0 0 40px rgba(139, 92, 246, 0.1);
+  animation: border-glow 3s ease-in-out infinite;
+}
+
+@keyframes border-glow {
+
+  0%,
+  100% {
+    box-shadow:
+      0 0 5px rgba(139, 92, 246, 0.3),
+      0 0 20px rgba(139, 92, 246, 0.2),
+      0 0 40px rgba(139, 92, 246, 0.1);
+  }
+
+  50% {
+    box-shadow:
+      0 0 10px rgba(139, 92, 246, 0.5),
+      0 0 30px rgba(139, 92, 246, 0.3),
+      0 0 60px rgba(139, 92, 246, 0.2);
+  }
+}
+
+/* Card Shimmer Effect */
+@utility shimmer-hover {
+  position: relative;
+  overflow: hidden;
+}
+
+/* Shimmer effect - using class selector for pseudo-element (not @utility) */
+.shimmer-hover::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: -100%;
+  width: 100%;
+  height: 100%;
+  background: linear-gradient(90deg,
+      transparent,
+      rgba(255, 255, 255, 0.05),
+      transparent);
+  transition: 0.5s;
+  pointer-events: none;
+}
+
+.shimmer-hover:hover::before {
+  left: 100%;
+}
+
+/* Skeleton Loader */
+@utility skeleton {
+  background: linear-gradient(90deg,
+      rgba(255, 255, 255, 0.03) 25%,
+      rgba(255, 255, 255, 0.08) 50%,
+      rgba(255, 255, 255, 0.03) 75%);
+  background-size: 200% 100%;
+  animation: skeleton-shimmer 1.5s infinite;
+  border-radius: 8px;
+}
+
+@keyframes skeleton-shimmer {
+  0% {
+    background-position: 200% 0;
+  }
+
+  100% {
+    background-position: -200% 0;
+  }
+}
+
+/* Pulsing Glow for Status Indicators */
+@utility pulse-glow-success {
+  animation: pulse-success 2s ease-in-out infinite;
+}
+
+@keyframes pulse-success {
+
+  0%,
+  100% {
+    box-shadow: 0 0 5px rgba(16, 185, 129, 0.4);
+  }
+
+  50% {
+    box-shadow: 0 0 20px rgba(16, 185, 129, 0.6), 0 0 30px rgba(16, 185, 129, 0.3);
+  }
+}
+
+/* Confetti Burst Animation */
+@keyframes confetti-fall {
+  0% {
+    transform: translateY(-10px) rotate(0deg);
+    opacity: 1;
+  }
+
+  100% {
+    transform: translateY(100px) rotate(720deg);
+    opacity: 0;
+  }
+}
+
+.confetti-piece {
+  position: absolute;
+  width: 8px;
+  height: 8px;
+  border-radius: 2px;
+  animation: confetti-fall 1s ease-out forwards;
+}
+
+/* Countdown Timer Styles */
+@utility countdown-segment {
+  background: rgba(255, 255, 255, 0.05);
+  backdrop-filter: blur(10px);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 8px;
+  padding: 4px 8px;
+  text-align: center;
+  min-width: 48px;
+}
+
+/* Floating Animation */
+@utility float-subtle {
+  animation: float-subtle 4s ease-in-out infinite;
+}
+
+@keyframes float-subtle {
+
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+
+  50% {
+    transform: translateY(-5px);
+  }
+}
+
+/* Scale Bounce */
+@utility scale-bounce {
+  animation: scale-bounce 0.3s ease-out;
+}
+
+@keyframes scale-bounce {
+  0% {
+    transform: scale(1);
+  }
+
+  50% {
+    transform: scale(1.1);
+  }
+
+  100% {
+    transform: scale(1);
+  }
+}
