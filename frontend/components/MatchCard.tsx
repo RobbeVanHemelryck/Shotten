@@ -3,7 +3,24 @@
 import { useState } from 'react';
 import { updateAttendance } from '@/lib/api';
 import { motion } from 'framer-motion';
-import { Calendar, MapPin, Check, X, HelpCircle, Users, Clock, Info } from 'lucide-react';
+import { Calendar, MapPin, Check, X, HelpCircle, Users, Clock, Info, CalendarPlus } from 'lucide-react';
+
+// Helper to format date for Google Calendar (YYYYMMDDTHHmmss format, no separators)
+const formatGoogleCalendarDate = (date: Date): string => {
+    return date.toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, '');
+};
+
+// Generate Google Calendar URL
+const getGoogleCalendarUrl = (match: Match, dateObj: Date): string => {
+    const endDate = new Date(dateObj.getTime() + 90 * 60 * 1000); // +1.5 hours default duration
+    const title = encodeURIComponent(`⚽ Confirmed: Voetbal 🔥`);
+    const details = encodeURIComponent(`Match: ${match.name}\n\nAdded via Shotten 📱`);
+    const location = encodeURIComponent(match.location || '');
+    const startStr = formatGoogleCalendarDate(dateObj);
+    const endStr = formatGoogleCalendarDate(endDate);
+
+    return `https://calendar.google.com/calendar/render?action=TEMPLATE&text=${title}&dates=${startStr}/${endStr}&details=${details}&location=${location}`;
+};
 
 interface Player {
     id: number;
@@ -63,9 +80,11 @@ export default function MatchCard({ match, currentPlayerId, allPlayers, onUpdate
         }
     };
 
-    const dateObj = new Date(match.date);
+    // Parse date correctly - append 'Z' if not present to treat as UTC (same as old FE)
+    const dateObj = new Date(match.date + (match.date?.endsWith('Z') ? '' : 'Z'));
     const dateStr = dateObj.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' });
     const timeStr = dateObj.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
+    const calendarUrl = getGoogleCalendarUrl(match, dateObj);
 
     // Roster Groups
     const present = roster.filter(p => p.status === 'Present');
@@ -165,6 +184,17 @@ export default function MatchCard({ match, currentPlayerId, allPlayers, onUpdate
                             {myStatus === 'NotPresent' && <span className="text-danger text-sm font-medium">You are OUT 💀</span>}
                             {myStatus === 'Unknown' && <span className="text-gray-500 text-sm">Tap to select</span>}
                         </div>
+                        {/* Calendar Button */}
+                        <a
+                            href={calendarUrl}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="mt-3 text-xs text-gray-600 hover:text-primary transition-colors flex items-center justify-center md:justify-start gap-1.5"
+                            title="Add to Google Calendar"
+                        >
+                            <CalendarPlus size={13} />
+                            <span>Add to Calendar 📅</span>
+                        </a>
                     </div>
                 </div>
 
@@ -244,9 +274,9 @@ export default function MatchCard({ match, currentPlayerId, allPlayers, onUpdate
 
             {/* Quick Actions */}
             <div className="grid grid-cols-3 gap-2 mt-auto mb-4">
-                <button onClick={() => handleStatusUpdate('Present')} className={`h-8 rounded-lg flex items-center justify-center transition-all ${myStatus === 'Present' ? 'bg-success text-black' : 'bg-white/5 hover:bg-white/10 text-gray-500'}`}><Check size={14} /></button>
-                <button onClick={() => handleStatusUpdate('Maybe')} className={`h-8 rounded-lg flex items-center justify-center transition-all ${myStatus === 'Maybe' ? 'bg-warning text-black' : 'bg-white/5 hover:bg-white/10 text-gray-500'}`}><HelpCircle size={14} /></button>
-                <button onClick={() => handleStatusUpdate('NotPresent')} className={`h-8 rounded-lg flex items-center justify-center transition-all ${myStatus === 'NotPresent' ? 'bg-danger text-white' : 'bg-white/5 hover:bg-white/10 text-gray-500'}`}><X size={14} /></button>
+                <button onClick={(e) => { e.stopPropagation(); handleStatusUpdate('Present'); }} className={`h-8 rounded-lg flex items-center justify-center transition-all ${myStatus === 'Present' ? 'bg-success text-black' : 'bg-white/5 hover:bg-white/10 text-gray-500'}`}><Check size={14} /></button>
+                <button onClick={(e) => { e.stopPropagation(); handleStatusUpdate('Maybe'); }} className={`h-8 rounded-lg flex items-center justify-center transition-all ${myStatus === 'Maybe' ? 'bg-warning text-black' : 'bg-white/5 hover:bg-white/10 text-gray-500'}`}><HelpCircle size={14} /></button>
+                <button onClick={(e) => { e.stopPropagation(); handleStatusUpdate('NotPresent'); }} className={`h-8 rounded-lg flex items-center justify-center transition-all ${myStatus === 'NotPresent' ? 'bg-danger text-white' : 'bg-white/5 hover:bg-white/10 text-gray-500'}`}><X size={14} /></button>
             </div>
 
             {/* Mini Roster Summary (Interactive Tooltipish) */}
@@ -256,6 +286,17 @@ export default function MatchCard({ match, currentPlayerId, allPlayers, onUpdate
                         <Users size={12} />
                         <span>{present.length} in</span>
                     </div>
+                    {/* Subtle Calendar Button */}
+                    <a
+                        href={calendarUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="flex items-center gap-1 text-gray-600 hover:text-primary transition-colors"
+                        title="Add to Google Calendar"
+                        onClick={(e) => e.stopPropagation()}
+                    >
+                        <CalendarPlus size={12} />
+                    </a>
                 </div>
 
                 {present.length > 0 ? (
