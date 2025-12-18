@@ -164,7 +164,7 @@ export default function MatchList({ playerId, onLogout }: MatchListProps) {
                         />
                         <button
                             onClick={scrollToUpcoming}
-                            className="absolute -bottom-10 left-1/2 -translate-x-1/2 text-white/50 hover:text-white transition-colors animate-bounce p-2 z-10"
+                            className="absolute -bottom-12 left-1/2 -translate-x-1/2 text-white/50 hover:text-white transition-colors animate-bounce p-2 z-10"
                             aria-label="Scroll to upcoming matches"
                         >
                             <ChevronsDown size={28} />

@@ -148,7 +148,7 @@ export default function MatchCard({ match, currentPlayerId, allPlayers, onUpdate
             <motion.div
                 initial={{ opacity: 0, y: 20 }}
                 animate={{ opacity: 1, y: 0 }}
-                className="glass-heavy gradient-border glow-border rounded-2xl md:rounded-3xl p-4 md:p-6 relative overflow-hidden group h-full flex flex-col justify-between"
+                className="glass-heavy gradient-border glow-border rounded-2xl md:rounded-3xl p-4 md:p-6 relative group max-h-[calc(100dvh-180px)] md:max-h-none overflow-y-auto md:overflow-visible scrollbar-hide flex flex-col justify-between"
             >
                 {/* Ambient Glow */}
                 <div className="absolute top-0 right-0 w-64 h-64 bg-primary/20 blur-[80px] rounded-full pointer-events-none -mr-20 -mt-20"></div>
