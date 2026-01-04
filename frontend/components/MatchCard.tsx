@@ -1,616 +1,1502 @@
 'use client';
 
-import { useState, useEffect, useCallback } from 'react';
-import { updateAttendance } from '@/lib/api';
+import { useState, useEffect, useMemo } from 'react';
+import { createPortal } from 'react-dom';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Calendar, MapPin, Check, X, HelpCircle, Users, Clock, Info, CalendarPlus, Timer } from 'lucide-react';
-
-// Helper to format date for Google Calendar (YYYYMMDDTHHmmss format, no separators)
-const formatGoogleCalendarDate = (date: Date): string => {
-    return date.toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, '');
-};
-
-// Generate Google Calendar URL
-const getGoogleCalendarUrl = (match: Match, dateObj: Date): string => {
-    const endDate = new Date(dateObj.getTime() + 90 * 60 * 1000); // +1.5 hours default duration
-    const title = encodeURIComponent(`⚽ Confirmed: Voetbal 🔥`);
-    const details = encodeURIComponent(`Match: ${match.name}\n\nAdded via Shotten 📱`);
-    const location = encodeURIComponent(match.location || '');
-    const startStr = formatGoogleCalendarDate(dateObj);
-    const endStr = formatGoogleCalendarDate(endDate);
-
-    return `https://calendar.google.com/calendar/render?action=TEMPLATE&text=${title}&dates=${startStr}/${endStr}&details=${details}&location=${location}`;
-};
-
-interface Player {
-    id: number;
-    name: string;
-    teamIds: number[];
-}
-
-interface Attendance {
-    playerId: number;
-    status: 'Present' | 'NotPresent' | 'Maybe';
-}
-
-interface Match {
-    id: number;
-    name: string; // Used as the primary name/opponent
-    date: string;
-    location?: string;
-    teamId: number;
-    attendances: Attendance[];
-}
+import { MapPin, Check, X, HelpCircle, Users, ChevronRight, CalendarPlus, Loader2 } from 'lucide-react';
+import { useUpdateAttendance } from '@/lib/useData';
+import type { Match, Player } from '@/lib/mockData';
 
 interface MatchCardProps {
     match: Match;
     currentPlayerId: number;
     allPlayers: Player[];
     onUpdate: () => void;
-    variant?: 'hero' | 'standard';
-    onClick?: () => void;
+    variant: 'hero' | 'compact';
 }
 
-export default function MatchCard({ match, currentPlayerId, allPlayers, onUpdate, variant = 'standard', onClick }: MatchCardProps) {
-    const [updating, setUpdating] = useState<string | null>(null);
+export default function MatchCard({
+    match,
+    currentPlayerId,
+    allPlayers,
+    onUpdate,
+    variant
+}: MatchCardProps) {
+    const { updating, updateAttendance } = useUpdateAttendance();
+    const [countdown, setCountdown] = useState({ days: 0, hours: 0, mins: 0, secs: 0 });
     const [showConfetti, setShowConfetti] = useState(false);
-    const [countdown, setCountdown] = useState({ days: 0, hours: 0, minutes: 0, seconds: 0 });
+    const [showModal, setShowModal] = useState(false);
 
-    // Parse date correctly - append 'Z' if not present to treat as UTC
-    const dateObj = new Date(match.date + (match.date?.endsWith('Z') ? '' : 'Z'));
+    // Memoize date to prevent infinite loop
+    const dateTimestamp = useMemo(() => {
+        const d = new Date(match.date + (match.date.endsWith('Z') ? '' : 'Z'));
+        return d.getTime();
+    }, [match.date]);
 
-    // Countdown timer effect
+    const dateObj = new Date(dateTimestamp);
+    const isPast = dateTimestamp < Date.now();
+
+    // Countdown timer
     useEffect(() => {
-        const updateCountdown = () => {
-            const now = new Date();
-            const diff = dateObj.getTime() - now.getTime();
+        if (isPast || variant !== 'hero') return;
 
-            if (diff > 0) {
-                const days = Math.floor(diff / (1000 * 60 * 60 * 24));
-                const hours = Math.floor((diff % (1000 * 60 * 60 * 24)) / (1000 * 60 * 60));
-                const minutes = Math.floor((diff % (1000 * 60 * 60)) / (1000 * 60));
-                const seconds = Math.floor((diff % (1000 * 60)) / 1000);
-                setCountdown({ days, hours, minutes, seconds });
-            } else {
-                setCountdown({ days: 0, hours: 0, minutes: 0, seconds: 0 });
-            }
+        const update = () => {
+            const diff = Math.max(0, dateTimestamp - Date.now());
+            setCountdown({
+                days: Math.floor(diff / (1000 * 60 * 60 * 24)),
+                hours: Math.floor((diff % (1000 * 60 * 60 * 24)) / (1000 * 60 * 60)),
+                mins: Math.floor((diff % (1000 * 60 * 60)) / (1000 * 60)),
+                secs: Math.floor((diff % (1000 * 60)) / 1000),
+            });
         };
 
-        updateCountdown();
-        const interval = setInterval(updateCountdown, 1000);
+        update();
+        const interval = setInterval(update, 1000);
         return () => clearInterval(interval);
-    }, [dateObj.getTime()]);
+    }, [dateTimestamp, isPast, variant]);
 
-    // Get all players that belong to this match's team
-    const teamPlayers = allPlayers.filter(p => p.teamIds && p.teamIds.includes(match.teamId));
-
-    // Map each team player to their status for this match
+    // Get roster with statuses
+    const teamPlayers = allPlayers.filter(p => p.teamIds?.includes(match.teamId));
     const roster = teamPlayers.map(player => {
-        const attendance = match.attendances?.find(a => a.playerId === player.id);
-        const status = attendance ? attendance.status : 'Unknown';
-        return { ...player, status };
+        const att = match.attendances?.find(a => a.playerId === player.id);
+        return { ...player, status: att?.status || 'Unknown' };
     });
 
     const myStatus = roster.find(p => p.id === currentPlayerId)?.status || 'Unknown';
+    const present = roster.filter(p => p.status === 'Present');
+    const maybe = roster.filter(p => p.status === 'Maybe');
+
+    // Date formatting
+    const dayName = dateObj.toLocaleDateString('en-GB', { weekday: 'long' });
+    const dateNum = dateObj.getDate();
+    const monthName = dateObj.toLocaleDateString('en-GB', { month: 'short' }).toUpperCase();
+    const timeStr = dateObj.toLocaleTimeString('en-GB', {
+        hour: '2-digit',
+        minute: '2-digit'
+    });
 
     const handleStatusUpdate = async (status: 'Present' | 'NotPresent' | 'Maybe') => {
         if (myStatus === status) return;
-        setUpdating(status);
+
         try {
-            await updateAttendance(match.id, currentPlayerId, status);
-
-            // Trigger confetti when selecting "Present"
-            if (status === 'Present') {
-                setShowConfetti(true);
-                setTimeout(() => setShowConfetti(false), 1500);
-            }
-
-            onUpdate();
-        } catch (e) {
-            console.error(e);
-            alert('Failed to update status');
-        } finally {
-            setUpdating(null);
+            await updateAttendance(match.id, currentPlayerId, status, () => {
+                if (status === 'Present') {
+                    setShowConfetti(true);
+                    setTimeout(() => setShowConfetti(false), 1500);
+                }
+                onUpdate();
+            });
+        } catch {
+            // Error handled in hook
         }
     };
 
-    // Date formatting (dateObj declared earlier for countdown)
-    const dateStr = dateObj.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' });
-    const timeStr = dateObj.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
-    const calendarUrl = getGoogleCalendarUrl(match, dateObj);
-
-    // Roster Groups
-    const present = roster.filter(p => p.status === 'Present');
-    const maybe = roster.filter(p => p.status === 'Maybe');
-    const notPresent = roster.filter(p => p.status === 'NotPresent');
-    const unknown = roster.filter(p => p.status === 'Unknown');
-
-    // Sort: My user first, then alphabetical
-    const sortPlayers = (players: typeof roster) => {
-        return players.sort((a, b) => {
-            if (a.id === currentPlayerId) return -1;
-            if (b.id === currentPlayerId) return 1;
-            return a.name.localeCompare(b.name);
-        });
-    };
-
-    const sortedPresent = sortPlayers(present);
-    const sortedMaybe = sortPlayers(maybe);
-    const sortedNotPresent = sortPlayers(notPresent);
-    const sortedUnknown = sortPlayers(unknown);
-
-    const mapLink = match.location
+    const mapUrl = match.location
         ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(match.location)}`
-        : '#';
+        : null;
 
+    // HERO VARIANT - Completely redesigned from scratch
+    // =========================================================================
     if (variant === 'hero') {
+        // Parse team names
+        const teams = match.name.split('-');
+        const team1 = teams[0]?.trim() || match.name;
+        const team2 = teams[1]?.trim();
+
         return (
             <motion.div
                 initial={{ opacity: 0, y: 20 }}
                 animate={{ opacity: 1, y: 0 }}
-                className="glass-heavy gradient-border glow-border rounded-2xl md:rounded-3xl p-4 md:p-6 relative group max-h-[calc(100dvh-180px)] md:max-h-none overflow-y-auto md:overflow-visible scrollbar-hide flex flex-col justify-between"
+                transition={{ type: 'spring', stiffness: 400, damping: 30 }}
+                style={{
+                    background: 'linear-gradient(165deg, rgba(40, 45, 55, 0.9) 0%, rgba(20, 22, 28, 0.95) 100%)',
+                    backdropFilter: 'blur(40px)',
+                    WebkitBackdropFilter: 'blur(40px)',
+                    borderRadius: 28,
+                    border: '1px solid rgba(255, 255, 255, 0.08)',
+                    overflow: 'hidden',
+                    position: 'relative',
+                }}
             >
-                {/* Ambient Glow */}
-                <div className="absolute top-0 right-0 w-64 h-64 bg-primary/20 blur-[80px] rounded-full pointer-events-none -mr-20 -mt-20"></div>
-                <div className="absolute bottom-0 left-0 w-48 h-48 bg-accent/10 blur-[60px] rounded-full pointer-events-none -ml-10 -mb-10"></div>
+                {/* Subtle gradient overlay */}
+                <div style={{
+                    position: 'absolute',
+                    inset: 0,
+                    background: 'radial-gradient(ellipse at 50% 0%, rgba(48, 209, 88, 0.08) 0%, transparent 60%)',
+                    pointerEvents: 'none',
+                }} />
 
-                {/* Confetti Burst */}
+                {/* Confetti */}
                 <AnimatePresence>
-                    {showConfetti && (
-                        <div className="absolute inset-0 pointer-events-none overflow-hidden z-50 flex items-center justify-center">
-                            {[...Array(30)].map((_, i) => {
-                                const angle = (i / 30) * Math.PI * 2;
-                                const distance = 150 + Math.random() * 200;
-                                const targetX = Math.cos(angle) * distance;
-                                const targetY = Math.sin(angle) * distance;
-                                return (
-                                    <motion.div
-                                        key={i}
-                                        initial={{
-                                            x: 0,
-                                            y: 0,
-                                            scale: 0,
-                                            rotate: 0,
-                                            opacity: 1
-                                        }}
-                                        animate={{
-                                            x: targetX,
-                                            y: targetY,
-                                            scale: [0, 1.5, 1],
-                                            rotate: Math.random() * 720,
-                                            opacity: [1, 1, 0]
-                                        }}
-                                        transition={{
-                                            duration: 1.2,
-                                            ease: "easeOut",
-                                            delay: i * 0.015
-                                        }}
-                                        className="absolute"
-                                        style={{
-                                            width: 8 + Math.random() * 8,
-                                            height: 8 + Math.random() * 8,
-                                            borderRadius: Math.random() > 0.5 ? '50%' : '2px',
-                                            backgroundColor: ['#10b981', '#8b5cf6', '#06b6d4', '#f59e0b', '#ef4444', '#ec4899'][i % 6]
-                                        }}
-                                    />
-                                );
-                            })}
-                        </div>
-                    )}
+                    {showConfetti && <Confetti />}
                 </AnimatePresence>
 
-                <div className="relative z-10 flex flex-col md:flex-row justify-between md:items-start gap-6">
-                    <div className="flex-1">
-                        {/* Countdown Timer */}
-                        {(countdown.days > 0 || countdown.hours > 0 || countdown.minutes > 0) && (
-                            <div className="flex items-center gap-2 mb-4">
-                                <Timer size={14} className="text-accent" />
-                                <div className="flex items-center gap-1 text-xs">
-                                    {countdown.days > 0 && (
-                                        <div className="countdown-segment">
-                                            <span className="text-lg font-bold text-white">{countdown.days}</span>
-                                            <span className="text-gray-500 ml-1">d</span>
-                                        </div>
-                                    )}
-                                    <div className="countdown-segment">
-                                        <span className="text-lg font-bold text-white">{String(countdown.hours).padStart(2, '0')}</span>
-                                        <span className="text-gray-500 ml-1">h</span>
-                                    </div>
-                                    <div className="countdown-segment">
-                                        <span className="text-lg font-bold text-white">{String(countdown.minutes).padStart(2, '0')}</span>
-                                        <span className="text-gray-500 ml-1">m</span>
-                                    </div>
-                                    <div className="countdown-segment">
-                                        <span className="text-lg font-bold text-accent">{String(countdown.seconds).padStart(2, '0')}</span>
-                                        <span className="text-gray-500 ml-1">s</span>
-                                    </div>
-                                </div>
-                            </div>
-                        )}
+                {/* Main Content */}
+                <div style={{ position: 'relative', zIndex: 1, padding: 24 }}>
 
-                        <div className="flex items-center gap-2 text-primary-glow font-bold tracking-wider text-[10px] md:text-xs uppercase mb-1">
-                            <Clock size={12} className="md:w-[14px] md:h-[14px]" />
-                            <span className="text-glow">NEXT MATCH</span>
+                    {/* Match Header - Date, Time, Countdown */}
+                    <div style={{
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'space-between',
+                        marginBottom: 24,
+                    }}>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                            <span style={{
+                                fontSize: '0.9rem',
+                                fontWeight: 600,
+                                color: 'white',
+                            }}>
+                                {dayName.slice(0, 3)} {dateNum} {monthName}
+                            </span>
+                            <span style={{
+                                width: 4,
+                                height: 4,
+                                borderRadius: '50%',
+                                background: 'rgba(255,255,255,0.3)',
+                            }} />
+                            <span style={{
+                                fontSize: '0.9rem',
+                                fontWeight: 500,
+                                color: 'rgba(255,255,255,0.6)',
+                            }}>
+                                {timeStr}
+                            </span>
                         </div>
-                        <h2 className="text-xl md:text-3xl font-bold text-white mb-1 leading-tight break-words max-w-2xl">
-                            {match.name.replace(/-/g, ' - ')}
-                        </h2>
-                        <div className="flex items-center gap-3 md:gap-4 text-gray-400 text-xs md:text-base flex-wrap">
-                            <div className="flex items-center gap-1.5 md:gap-2">
-                                <Calendar size={14} className="md:w-[16px] md:h-[16px]" />
-                                <span>{dateStr}</span>
+
+                        {/* Countdown - compact */}
+                        {!isPast && (
+                            <div style={{
+                                display: 'flex',
+                                alignItems: 'center',
+                                gap: 2,
+                                fontSize: '0.8rem',
+                                fontWeight: 600,
+                                color: '#30d158',
+                            }}>
+                                {countdown.days > 0 && <span>{countdown.days}d </span>}
+                                <span>{String(countdown.hours).padStart(2, '0')}:</span>
+                                <span>{String(countdown.mins).padStart(2, '0')}:</span>
+                                <span style={{ opacity: 0.7 }}>{String(countdown.secs).padStart(2, '0')}</span>
                             </div>
-                            <div className="flex items-center gap-1.5 md:gap-2">
-                                <Clock size={14} className="md:w-[16px] md:h-[16px]" />
-                                <span>{timeStr}</span>
-                            </div>
-                        </div>
-                        {match.location && (
-                            <a
-                                href={mapLink}
-                                target="_blank"
-                                rel="noopener noreferrer"
-                                className="inline-flex items-center gap-2 text-gray-500 hover:text-primary transition-colors mt-2 group/location cursor-pointer"
-                            >
-                                <MapPin size={14} />
-                                <span className="underline decoration-transparent group-hover/location:decoration-primary underline-offset-4 transition-all text-xs md:text-sm">
-                                    {match.location}
-                                </span>
-                            </a>
                         )}
                     </div>
 
-                    <div className="flex flex-col gap-3 min-w-[200px]">
-                        <span className="text-[10px] md:text-xs font-medium text-gray-500 uppercase tracking-widest text-center md:text-left">Are you coming?</span>
-                        <div className="grid grid-cols-3 gap-2">
-                            <StatusButton
-                                type="Present"
-                                current={myStatus}
-                                icon={<Check size={18} />}
+                    {/* Teams with VS Badge - Centerpiece */}
+                    <div style={{
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        gap: 16,
+                        marginBottom: 20,
+                    }}>
+                        {/* Team 1 */}
+                        <div style={{
+                            flex: 1,
+                            textAlign: 'right',
+                        }}>
+                            <div style={{
+                                fontSize: team2 ? '1.3rem' : '1.5rem',
+                                fontWeight: 700,
+                                color: 'white',
+                                lineHeight: 1.1,
+                            }}>
+                                {team1}
+                            </div>
+                        </div>
+
+                        {/* VS Badge */}
+                        {team2 && (
+                            <div style={{
+                                width: 44,
+                                height: 44,
+                                borderRadius: 12,
+                                background: 'linear-gradient(135deg, #30d158 0%, #25a847 100%)',
+                                display: 'flex',
+                                alignItems: 'center',
+                                justifyContent: 'center',
+                                flexShrink: 0,
+                                boxShadow: '0 4px 16px rgba(48, 209, 88, 0.3)',
+                            }}>
+                                <span style={{
+                                    fontSize: '0.75rem',
+                                    fontWeight: 800,
+                                    color: 'white',
+                                    letterSpacing: '-0.02em',
+                                }}>
+                                    VS
+                                </span>
+                            </div>
+                        )}
+
+                        {/* Team 2 */}
+                        {team2 && (
+                            <div style={{
+                                flex: 1,
+                                textAlign: 'left',
+                            }}>
+                                <div style={{
+                                    fontSize: '1.3rem',
+                                    fontWeight: 700,
+                                    color: 'white',
+                                    lineHeight: 1.1,
+                                }}>
+                                    {team2}
+                                </div>
+                            </div>
+                        )}
+                    </div>
+
+                    {/* Location - display only */}
+                    {match.location && (
+                        <div style={{
+                            display: 'flex',
+                            alignItems: 'center',
+                            justifyContent: 'center',
+                            gap: 6,
+                            marginBottom: 24,
+                        }}>
+                            <MapPin size={14} style={{ color: 'rgba(255,255,255,0.4)' }} />
+                            <span style={{
+                                fontSize: '0.85rem',
+                                color: 'rgba(255,255,255,0.4)',
+                            }}>
+                                {match.location}
+                            </span>
+                        </div>
+                    )}
+
+                    {/* Response Section - Compact Pill Buttons */}
+                    <div style={{
+                        background: 'rgba(0, 0, 0, 0.2)',
+                        borderRadius: 20,
+                        padding: 6,
+                        marginBottom: 16,
+                    }}>
+                        <div style={{
+                            display: 'grid',
+                            gridTemplateColumns: 'repeat(3, 1fr)',
+                            gap: 6,
+                        }}>
+                            <CompactResponse
+                                type="yes"
+                                selected={myStatus === 'Present'}
                                 loading={updating === 'Present'}
                                 onClick={() => handleStatusUpdate('Present')}
                             />
-                            <StatusButton
-                                type="Maybe"
-                                current={myStatus}
-                                icon={<HelpCircle size={18} />}
+                            <CompactResponse
+                                type="maybe"
+                                selected={myStatus === 'Maybe'}
                                 loading={updating === 'Maybe'}
                                 onClick={() => handleStatusUpdate('Maybe')}
                             />
-                            <StatusButton
-                                type="NotPresent"
-                                current={myStatus}
-                                icon={<X size={18} />}
+                            <CompactResponse
+                                type="no"
+                                selected={myStatus === 'NotPresent'}
                                 loading={updating === 'NotPresent'}
                                 onClick={() => handleStatusUpdate('NotPresent')}
                             />
                         </div>
-                        <div className="text-center md:text-left mt-1 h-5">
-                            {myStatus === 'Present' && <span className="text-success text-sm font-medium animate-pulse">You are IN! 🔥</span>}
-                            {myStatus === 'Maybe' && <span className="text-warning text-sm font-medium">Miss Maybe 🤔</span>}
-                            {myStatus === 'NotPresent' && <span className="text-danger text-sm font-medium">You are OUT 💀</span>}
-                            {myStatus === 'Unknown' && <span className="text-gray-500 text-sm">Tap to select</span>}
-                        </div>
-                        {/* Calendar Button */}
-                        <a
-                            href={calendarUrl}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="mt-3 text-xs text-gray-600 hover:text-primary transition-colors flex items-center justify-center md:justify-start gap-2"
-                            title="Add to Google Calendar"
-                        >
-                            <CalendarPlus size={14} />
-                            <span>Add to Calendar</span>
-                        </a>
-                    </div>
-                </div>
-
-                <div className="h-px bg-white/10 my-3 md:my-4"></div>
-
-                {/* Football Pitch Roster */}
-                <div>
-                    <div className="flex items-center justify-between mb-2">
-                        <div className="flex items-center gap-2 text-white/80">
-                            <Users size={14} />
-                            <span className="font-medium text-xs md:text-sm">Squad</span>
-                        </div>
-                        <span className="text-[10px] md:text-xs bg-success/20 text-success px-2 py-0.5 rounded-full font-bold">
-                            {present.length} on pitch
-                        </span>
                     </div>
 
-                    {/* Football Pitch SVG */}
-                    <div className="relative w-full aspect-[2.5/1] md:aspect-[3.5/1] rounded-lg overflow-hidden bg-gradient-to-b from-emerald-900/40 to-emerald-950/40 border border-emerald-700/30">
-                        {/* Field markings */}
-                        <svg className="absolute inset-0 w-full h-full" viewBox="0 0 100 60" preserveAspectRatio="xMidYMid slice">
-                            {/* Field border */}
-                            <rect x="2" y="2" width="96" height="56" fill="none" stroke="rgba(255,255,255,0.2)" strokeWidth="0.5" />
-                            {/* Center line */}
-                            <line x1="50" y1="2" x2="50" y2="58" stroke="rgba(255,255,255,0.15)" strokeWidth="0.5" />
-                            {/* Center circle */}
-                            <circle cx="50" cy="30" r="10" fill="none" stroke="rgba(255,255,255,0.15)" strokeWidth="0.5" />
-                            <circle cx="50" cy="30" r="1" fill="rgba(255,255,255,0.2)" />
-                            {/* Left penalty area */}
-                            <rect x="2" y="15" width="12" height="30" fill="none" stroke="rgba(255,255,255,0.15)" strokeWidth="0.5" />
-                            <rect x="2" y="22" width="5" height="16" fill="none" stroke="rgba(255,255,255,0.15)" strokeWidth="0.5" />
-                            {/* Right penalty area */}
-                            <rect x="86" y="15" width="12" height="30" fill="none" stroke="rgba(255,255,255,0.15)" strokeWidth="0.5" />
-                            <rect x="93" y="22" width="5" height="16" fill="none" stroke="rgba(255,255,255,0.15)" strokeWidth="0.5" />
-                        </svg>
-
-                        {/* Players on Pitch (Present) */}
-                        <div className="absolute inset-0 p-2">
-                            {sortedPresent.slice(0, 11).map((p, i) => {
-                                // Position players in a 4-3-3 formation
-                                const positions = [
-                                    { x: 8, y: 50 },   // GK
-                                    { x: 25, y: 20 },  // LB
-                                    { x: 25, y: 40 },  // CB1
-                                    { x: 25, y: 60 },  // CB2
-                                    { x: 25, y: 80 },  // RB
-                                    { x: 50, y: 25 },  // CM1
-                                    { x: 50, y: 50 },  // CM2
-                                    { x: 50, y: 75 },  // CM3
-                                    { x: 75, y: 20 },  // LW
-                                    { x: 75, y: 50 },  // ST
-                                    { x: 75, y: 80 },  // RW
-                                ];
-                                const pos = positions[i] || { x: 50, y: 50 };
-                                return (
-                                    <motion.div
-                                        key={p.id}
-                                        initial={{ scale: 0, opacity: 0 }}
-                                        animate={{ scale: 1, opacity: 1 }}
-                                        transition={{ delay: i * 0.05 }}
-                                        className={`absolute transform -translate-x-1/2 -translate-y-1/2 cursor-pointer group/player flex flex-col items-center`}
-                                        style={{ left: `${pos.x}%`, top: `${pos.y}%` }}
-                                        title={p.name}
-                                    >
-                                        <div className={`
-                                            w-5 h-5 md:w-6 md:h-6 rounded-full flex items-center justify-center 
-                                            text-[8px] md:text-[10px] font-bold bg-success text-black
-                                            shadow-md shadow-success/30 ring-1 ring-white/20
-                                            ${p.id === currentPlayerId ? 'ring-2 ring-white animate-pulse' : ''}
-                                            group-hover/player:scale-110 transition-transform
-                                        `}>
-                                            {p.name.charAt(0)}
-                                        </div>
-                                        {/* Name always visible on mobile, enhanced on hover for desktop */}
-                                        <div className="text-[6px] md:text-[8px] text-white/70 whitespace-nowrap md:opacity-0 md:group-hover/player:opacity-100 transition-opacity max-w-[35px] truncate text-center leading-tight">
-                                            {p.name.split(' ')[0]}
-                                        </div>
-                                    </motion.div>
-                                );
-                            })}
-                        </div>
-
-                        {/* Bench Area (Maybe + Subs) */}
-                        {(sortedMaybe.length > 0 || sortedPresent.length > 11) && (
-                            <div className="absolute bottom-1 left-1/2 -translate-x-1/2 flex items-center gap-1 bg-black/40 backdrop-blur-sm px-2 py-1 rounded-full">
-                                <span className="text-[8px] text-warning uppercase font-bold mr-1">Bench</span>
-                                {[...sortedPresent.slice(11), ...sortedMaybe].slice(0, 5).map((p) => (
-                                    <div
-                                        key={p.id}
-                                        className={`w-5 h-5 rounded-full flex items-center justify-center text-[8px] font-bold
-                                            ${p.status === 'Maybe' ? 'bg-warning/80 text-black' : 'bg-success/60 text-black'}
-                                            ${p.id === currentPlayerId ? 'ring-1 ring-white' : ''}
-                                        `}
-                                        title={p.name}
-                                    >
-                                        {p.name.charAt(0)}
-                                    </div>
-                                ))}
-                                {([...sortedPresent.slice(11), ...sortedMaybe].length > 5) && (
-                                    <span className="text-[8px] text-gray-400">+{[...sortedPresent.slice(11), ...sortedMaybe].length - 5}</span>
-                                )}
-                            </div>
+                    {/* Squad Preview */}
+                    <div style={{
+                        display: 'flex',
+                        alignItems: 'center',
+                        gap: 8,
+                        padding: '12px 0 0',
+                    }}>
+                        <PlayerAvatars
+                            players={[...present, ...maybe].slice(0, 5)}
+                            currentPlayerId={currentPlayerId}
+                            size="sm"
+                        />
+                        {present.length > 0 && (
+                            <span style={{
+                                fontSize: '0.8rem',
+                                color: 'rgba(255,255,255,0.5)',
+                            }}>
+                                {present.length} going
+                            </span>
                         )}
                     </div>
 
-                    {/* Players Below Pitch - Unknown & Not Coming */}
-                    {(sortedUnknown.length > 0 || sortedNotPresent.length > 0) && (
-                        <div className="mt-3 space-y-2">
-                            {/* Unknown / No Response */}
-                            {sortedUnknown.length > 0 && (
-                                <div className="flex items-center gap-2 flex-wrap">
-                                    <span className="text-[10px] text-gray-500 uppercase font-bold w-16 shrink-0">Onbekend</span>
-                                    {sortedUnknown.map((p) => (
-                                        <div
-                                            key={p.id}
-                                            className={`flex items-center gap-1 bg-gray-700/50 px-2 py-0.5 rounded-full ${p.id === currentPlayerId ? 'ring-1 ring-white' : ''}`}
-                                        >
-                                            <div className="w-4 h-4 rounded-full bg-gray-500 flex items-center justify-center text-[8px] font-bold text-white">
-                                                {p.name.charAt(0)}
-                                            </div>
-                                            <span className="text-[10px] text-gray-400">{p.name.split(' ')[0]}</span>
-                                        </div>
-                                    ))}
-                                </div>
-                            )}
-
-                            {/* Not Coming */}
-                            {sortedNotPresent.length > 0 && (
-                                <div className="flex items-center gap-2 flex-wrap">
-                                    <span className="text-[10px] text-danger uppercase font-bold w-16 shrink-0">Afgezegd</span>
-                                    {sortedNotPresent.map((p) => (
-                                        <div
-                                            key={p.id}
-                                            className={`flex items-center gap-1 bg-danger/20 px-2 py-0.5 rounded-full ${p.id === currentPlayerId ? 'ring-1 ring-white' : ''}`}
-                                        >
-                                            <div className="w-4 h-4 rounded-full bg-danger/60 flex items-center justify-center text-[8px] font-bold text-white">
-                                                {p.name.charAt(0)}
-                                            </div>
-                                            <span className="text-[10px] text-danger/80">{p.name.split(' ')[0]}</span>
-                                        </div>
-                                    ))}
-                                </div>
-                            )}
-                        </div>
-                    )}
-
-                    {/* Legend */}
-                    <div className="flex items-center justify-center gap-4 mt-2 text-[10px] text-gray-500">
-                        <div className="flex items-center gap-1"><div className="w-2 h-2 rounded-full bg-success"></div> Playing</div>
-                        <div className="flex items-center gap-1"><div className="w-2 h-2 rounded-full bg-warning"></div> Maybe</div>
-                        <div className="flex items-center gap-1"><div className="w-2 h-2 rounded-full bg-gray-600"></div> Unknown</div>
-                    </div>
+                    {/* More Info Button - Opens unified modal */}
+                    <motion.button
+                        onClick={() => setShowModal(true)}
+                        whileTap={{ scale: 0.98 }}
+                        style={{
+                            width: '100%',
+                            marginTop: 16,
+                            padding: '12px 16px',
+                            background: 'rgba(255, 255, 255, 0.06)',
+                            border: '0.5px solid rgba(255, 255, 255, 0.1)',
+                            borderRadius: 14,
+                            display: 'flex',
+                            alignItems: 'center',
+                            justifyContent: 'space-between',
+                            cursor: 'pointer',
+                            color: 'white',
+                        }}
+                    >
+                        <span style={{ fontSize: '0.85rem', fontWeight: 500 }}>View Squad & Details</span>
+                        <ChevronRight size={16} style={{ color: 'rgba(255,255,255,0.4)' }} />
+                    </motion.button>
                 </div>
+
+                {/* Unified Match Modal */}
+                <AnimatePresence>
+                    {showModal && (
+                        <MatchModal
+                            match={match}
+                            dateObj={dateObj}
+                            roster={roster}
+                            currentPlayerId={currentPlayerId}
+                            onClose={() => setShowModal(false)}
+                        />
+                    )}
+                </AnimatePresence>
             </motion.div>
         );
     }
 
-    // Format name with spaces around hyphen
-    const formattedName = match.name.replace(/-/g, ' - ');
+    // =========================================================================
+    // COMPACT VARIANT
+    // =========================================================================
+    const compactDateStr = dateObj.toLocaleDateString('en-GB', {
+        weekday: 'short',
+        day: 'numeric',
+        month: 'short'
+    }).toUpperCase();
 
-    // Standard Variant (Collapsed view)
     return (
         <motion.div
-            initial={{ opacity: 0, scale: 0.95 }}
-            animate={{ opacity: 1, scale: 1 }}
-            className="glass p-5 rounded-2xl flex flex-col justify-between group hover:border-white/20 transition-all h-full relative cursor-pointer shimmer-hover"
-            onClick={onClick}
+            whileTap={{ scale: 0.98 }}
+            style={{
+                background: 'rgba(255, 255, 255, 0.06)',
+                backdropFilter: 'blur(40px)',
+                WebkitBackdropFilter: 'blur(40px)',
+                borderRadius: 24,
+                border: '0.5px solid rgba(255, 255, 255, 0.1)',
+                padding: 20,
+                height: '100%',
+                display: 'flex',
+                flexDirection: 'column',
+            }}
         >
-            <div className="flex justify-between items-start mb-4">
-                <div className="flex-1 min-w-0 pr-2">
-                    <div className="text-xs text-primary font-bold uppercase mb-1">{dateStr}</div>
-                    <h3 className="text-lg font-bold text-white group-hover:text-primary-glow transition-colors truncate" title={formattedName}>
-                        {formattedName}
-                    </h3>
-                    <div className="text-gray-500 text-sm mt-1">{timeStr}</div>
-
-                    {match.location && (
-                        <a
-                            href={mapLink}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="text-xs text-gray-600 hover:text-primary mt-1 block truncate transition-colors"
-                            title={match.location}
-                            onClick={(e) => e.stopPropagation()}
-                        >
-                            <MapPin size={10} className="inline mr-1" />
-                            {match.location}
-                        </a>
-                    )}
-                </div>
-                {/* Mini Status Indicator */}
-                <div className={`
-                    w-8 h-8 rounded-full flex-shrink-0 flex items-center justify-center border
-                    ${myStatus === 'Present' ? 'bg-success/20 border-success text-success' :
-                        myStatus === 'Maybe' ? 'bg-warning/20 border-warning text-warning' :
-                            myStatus === 'NotPresent' ? 'bg-danger/20 border-danger text-danger' : 'bg-white/5 border-white/10 text-gray-600'}
-                `}>
-                    {myStatus === 'Present' ? <Check size={14} /> :
-                        myStatus === 'Maybe' ? <HelpCircle size={14} /> :
-                            myStatus === 'NotPresent' ? <X size={14} /> : <div className="w-2 h-2 rounded-full bg-current" />}
-                </div>
+            {/* Header */}
+            <div style={{
+                display: 'flex',
+                justifyContent: 'space-between',
+                alignItems: 'center',
+                marginBottom: 12,
+            }}>
+                <span style={{
+                    fontSize: '0.7rem',
+                    fontWeight: 600,
+                    color: '#30d158',
+                    letterSpacing: '0.03em',
+                }}>
+                    {compactDateStr}
+                </span>
+                <StatusBadge status={myStatus} />
             </div>
 
-            {/* Quick Actions */}
-            <div className="grid grid-cols-3 gap-2 mt-auto mb-4">
-                <button onClick={(e) => { e.stopPropagation(); handleStatusUpdate('Present'); }} className={`h-8 rounded-lg flex items-center justify-center transition-all ${myStatus === 'Present' ? 'bg-success text-black' : 'bg-white/5 hover:bg-white/10 text-gray-500'}`}><Check size={14} /></button>
-                <button onClick={(e) => { e.stopPropagation(); handleStatusUpdate('Maybe'); }} className={`h-8 rounded-lg flex items-center justify-center transition-all ${myStatus === 'Maybe' ? 'bg-warning text-black' : 'bg-white/5 hover:bg-white/10 text-gray-500'}`}><HelpCircle size={14} /></button>
-                <button onClick={(e) => { e.stopPropagation(); handleStatusUpdate('NotPresent'); }} className={`h-8 rounded-lg flex items-center justify-center transition-all ${myStatus === 'NotPresent' ? 'bg-danger text-white' : 'bg-white/5 hover:bg-white/10 text-gray-500'}`}><X size={14} /></button>
+            {/* Title */}
+            <h3 style={{
+                fontSize: '1.1rem',
+                fontWeight: 600,
+                color: 'white',
+                margin: 0,
+                marginBottom: 4,
+                overflow: 'hidden',
+                textOverflow: 'ellipsis',
+                whiteSpace: 'nowrap',
+            }}>
+                {match.name.replace(/-/g, ' – ')}
+            </h3>
+
+            {/* Time */}
+            <span style={{
+                fontSize: '0.85rem',
+                color: 'rgba(255,255,255,0.4)',
+                marginBottom: 16,
+            }}>
+                {timeStr}
+            </span>
+
+            {/* Response buttons */}
+            <div style={{
+                display: 'grid',
+                gridTemplateColumns: 'repeat(3, 1fr)',
+                gap: 8,
+                marginTop: 'auto',
+            }}>
+                <ResponseButton
+                    type="yes"
+                    selected={myStatus === 'Present'}
+                    loading={updating === 'Present'}
+                    onClick={() => handleStatusUpdate('Present')}
+                    compact
+                />
+                <ResponseButton
+                    type="maybe"
+                    selected={myStatus === 'Maybe'}
+                    loading={updating === 'Maybe'}
+                    onClick={() => handleStatusUpdate('Maybe')}
+                    compact
+                />
+                <ResponseButton
+                    type="no"
+                    selected={myStatus === 'NotPresent'}
+                    loading={updating === 'NotPresent'}
+                    onClick={() => handleStatusUpdate('NotPresent')}
+                    compact
+                />
             </div>
 
-            {/* Mini Roster Summary (Interactive Tooltipish) */}
-            <div className="pt-3 border-t border-white/5">
-                <div className="flex items-center justify-between text-xs text-gray-500 mb-2">
-                    <div className="flex items-center gap-1">
-                        <Users size={12} />
-                        <span>{present.length} in</span>
-                    </div>
-                    {/* Subtle Calendar Button */}
-                    <a
-                        href={calendarUrl}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="flex items-center gap-1 text-gray-600 hover:text-primary transition-colors"
-                        title="Add to Google Calendar"
-                        onClick={(e) => e.stopPropagation()}
-                    >
-                        <CalendarPlus size={12} />
-                    </a>
-                </div>
+            {/* Squad count display */}
+            <div style={{
+                display: 'flex',
+                alignItems: 'center',
+                gap: 6,
+                marginTop: 12,
+                paddingTop: 12,
+                borderTop: '0.5px solid rgba(255, 255, 255, 0.08)',
+            }}>
+                <Users size={12} style={{ color: 'rgba(255,255,255,0.35)' }} />
+                <span style={{ fontSize: '0.75rem', color: 'rgba(255,255,255,0.4)' }}>
+                    {present.length} in
+                </span>
+                <PlayerAvatars
+                    players={present.slice(0, 3)}
+                    currentPlayerId={currentPlayerId}
+                    size="sm"
+                />
+            </div>
 
-                {present.length > 0 ? (
-                    <div className="flex items-center gap-1 overflow-hidden">
-                        {present.map(p => (
-                            <div key={p.id} className="w-5 h-5 rounded-full bg-success text-black flex items-center justify-center text-[8px] font-bold ring-1 ring-black cursor-help" title={p.name}>
-                                {p.name.charAt(0)}
-                            </div>
-                        ))}
-                    </div>
-                ) : (
-                    <span className="text-[10px] text-gray-700 italic">No one yet</span>
+            {/* More Info Button - Opens unified modal */}
+            <motion.button
+                onClick={() => setShowModal(true)}
+                whileTap={{ scale: 0.97 }}
+                style={{
+                    width: '100%',
+                    marginTop: 10,
+                    padding: '10px 12px',
+                    background: 'rgba(255, 255, 255, 0.04)',
+                    border: '0.5px solid rgba(255, 255, 255, 0.08)',
+                    borderRadius: 12,
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    cursor: 'pointer',
+                    color: 'white',
+                }}
+            >
+                <span style={{ fontSize: '0.75rem', color: 'rgba(255,255,255,0.5)' }}>View details</span>
+                <ChevronRight size={12} style={{ color: 'rgba(255,255,255,0.3)' }} />
+            </motion.button>
+
+            {/* Unified Match Modal */}
+            <AnimatePresence>
+                {showModal && (
+                    <MatchModal
+                        match={match}
+                        dateObj={dateObj}
+                        roster={roster}
+                        currentPlayerId={currentPlayerId}
+                        onClose={() => setShowModal(false)}
+                    />
                 )}
-            </div>
+            </AnimatePresence>
         </motion.div>
     );
 }
 
-// ---------------- Helper Components ----------------
+// ============================================================================
+// Sub-components
+// ============================================================================
 
-interface StatusButtonProps {
-    type: 'Present' | 'NotPresent' | 'Maybe';
-    current: string;
-    icon: React.ReactNode;
-    loading: boolean;
-    onClick: () => void;
-}
-
-function StatusButton({ type, current, icon, loading, onClick }: StatusButtonProps) {
-    const isActive = current === type;
-    const colors = {
-        Present: 'bg-success text-black shadow-[0_0_15px_rgba(16,185,129,0.4)]',
-        Maybe: 'bg-warning text-black shadow-[0_0_15px_rgba(245,158,11,0.4)]',
-        NotPresent: 'bg-danger text-white shadow-[0_0_15px_rgba(239,68,68,0.4)]'
-    };
-
-    const baseColors = {
-        Present: 'hover:bg-success/20 hover:text-success hover:border-success/50',
-        Maybe: 'hover:bg-warning/20 hover:text-warning hover:border-warning/50',
-        NotPresent: 'hover:bg-danger/20 hover:text-danger hover:border-danger/50'
-    };
-
+function CountdownPill({ value, unit, accent }: { value: number; unit: string; accent?: boolean }) {
     return (
-        <button
-            onClick={onClick}
-            disabled={loading}
-            className={`
-                h-10 rounded-xl border flex items-center justify-center transition-all duration-300 relative overflow-hidden
-                ${isActive ? `border-transparent ${colors[type]}` : `bg-white/5 border-white/10 text-gray-400 ${baseColors[type]}`}
-            `}
-        >
-            {loading ? <div className="animate-spin w-4 h-4 border-2 border-current border-t-transparent rounded-full" /> : icon}
-        </button>
-    );
-}
-
-function PlayerBubble({ player, status, isMe }: { player: Player; status: string; isMe: boolean }) {
-    const styles = {
-        Present: 'bg-success/10 border-success/30 text-success',
-        Maybe: 'bg-warning/10 border-warning/30 text-warning',
-        NotPresent: 'bg-danger/10 border-danger/30 text-danger opacity-70',
-        Unknown: 'bg-white/5 border-white/10 text-gray-400'
-    };
-
-    const dots = {
-        Present: 'bg-success',
-        Maybe: 'bg-warning',
-        NotPresent: 'bg-danger',
-        Unknown: 'bg-gray-500'
-    };
-
-    return (
-        <div className={`
-            flex items-center gap-2 pl-1 pr-3 py-1 rounded-full border transition-all text-sm mb-1
-            ${styles[status as keyof typeof styles]}
-            ${isMe ? 'ring-1 ring-white/50' : ''}
-        `}>
-            <div className={`w-6 h-6 rounded-full flex items-center justify-center text-[10px] font-bold text-black ${dots[status as keyof typeof dots]}`}>
-                {player.name.charAt(0)}
-            </div>
-            <span className="truncate max-w-[100px]">{player.name}</span>
+        <div style={{
+            display: 'flex',
+            alignItems: 'baseline',
+            gap: 1,
+            background: accent ? 'rgba(48, 209, 88, 0.15)' : 'rgba(255,255,255,0.08)',
+            padding: '4px 8px',
+            borderRadius: 8,
+        }}>
+            <span style={{
+                fontSize: '0.9rem',
+                fontWeight: 700,
+                color: accent ? '#30d158' : 'white',
+            }}>
+                {String(value).padStart(2, '0')}
+            </span>
+            <span style={{
+                fontSize: '0.65rem',
+                color: accent ? '#30d158' : 'rgba(255,255,255,0.4)',
+                fontWeight: 500,
+            }}>
+                {unit}
+            </span>
         </div>
     );
+}
+
+function ResponseButton({
+    type,
+    selected,
+    loading,
+    onClick,
+    compact = false
+}: {
+    type: 'yes' | 'maybe' | 'no';
+    selected: boolean;
+    loading: boolean;
+    onClick: () => void;
+    compact?: boolean;
+}) {
+    const config = {
+        yes: {
+            icon: <Check size={compact ? 18 : 22} />,
+            color: '#30d158',
+            bgSelected: 'rgba(48, 209, 88, 0.25)',
+            borderSelected: 'rgba(48, 209, 88, 0.5)',
+        },
+        maybe: {
+            icon: <HelpCircle size={compact ? 18 : 22} />,
+            color: '#ffd60a',
+            bgSelected: 'rgba(255, 214, 10, 0.15)',
+            borderSelected: 'rgba(255, 214, 10, 0.4)',
+        },
+        no: {
+            icon: <X size={compact ? 18 : 22} />,
+            color: '#ff453a',
+            bgSelected: 'rgba(255, 69, 58, 0.15)',
+            borderSelected: 'rgba(255, 69, 58, 0.4)',
+        },
+    };
+
+    const { icon, color, bgSelected, borderSelected } = config[type];
+
+    return (
+        <motion.button
+            onClick={onClick}
+            whileTap={{ scale: 0.92 }}
+            disabled={loading}
+            style={{
+                height: compact ? 48 : 56,
+                border: 'none',
+                borderRadius: 14,
+                background: selected ? bgSelected : 'rgba(255, 255, 255, 0.06)',
+                color: selected ? color : 'rgba(255, 255, 255, 0.4)',
+                cursor: 'pointer',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                transition: 'all 0.2s ease',
+                boxShadow: selected
+                    ? `inset 0 0 0 1.5px ${borderSelected}`
+                    : 'inset 0 0 0 0.5px rgba(255, 255, 255, 0.1)',
+            }}
+        >
+            {loading ? (
+                <div style={{
+                    width: 16,
+                    height: 16,
+                    border: '2px solid rgba(255,255,255,0.2)',
+                    borderTopColor: color,
+                    borderRadius: '50%',
+                    animation: 'spin 0.8s linear infinite',
+                }} />
+            ) : icon}
+        </motion.button>
+    );
+}
+
+// Compact response button for new hero card design
+function CompactResponse({ type, selected, loading, onClick }: {
+    type: 'yes' | 'maybe' | 'no';
+    selected: boolean;
+    loading: boolean;
+    onClick: () => void;
+}) {
+    const config = {
+        yes: {
+            icon: <Check size={18} />,
+            color: '#30d158',
+            bg: 'rgba(48, 209, 88, 0.2)',
+        },
+        maybe: {
+            icon: <HelpCircle size={18} />,
+            color: '#ffd60a',
+            bg: 'rgba(255, 214, 10, 0.15)',
+        },
+        no: {
+            icon: <X size={18} />,
+            color: '#ff453a',
+            bg: 'rgba(255, 69, 58, 0.15)',
+        },
+    };
+
+    const { icon, color, bg } = config[type];
+
+    return (
+        <motion.button
+            onClick={onClick}
+            whileTap={{ scale: 0.92 }}
+            disabled={loading}
+            style={{
+                height: 44,
+                border: 'none',
+                borderRadius: 12,
+                background: selected ? bg : 'rgba(255, 255, 255, 0.06)',
+                color: selected ? color : 'rgba(255, 255, 255, 0.35)',
+                cursor: 'pointer',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                transition: 'all 0.2s ease',
+                boxShadow: selected
+                    ? `inset 0 0 0 1.5px ${color}40`
+                    : 'none',
+            }}
+        >
+            {loading ? (
+                <div style={{
+                    width: 14,
+                    height: 14,
+                    border: '2px solid rgba(255,255,255,0.2)',
+                    borderTopColor: color,
+                    borderRadius: '50%',
+                    animation: 'spin 0.8s linear infinite',
+                }} />
+            ) : icon}
+        </motion.button>
+    );
+}
+
+function StatusText({ status }: { status: string }) {
+    const config: Record<string, { text: string; color: string }> = {
+        Present: { text: "You're in! 🔥", color: '#30d158' },
+        Maybe: { text: 'On the fence 🤔', color: '#ffd60a' },
+        NotPresent: { text: "Can't make it", color: '#ff453a' },
+    };
+
+    const cfg = config[status];
+    if (!cfg) return null;
+
+    return (
+        <span style={{
+            fontSize: '0.9rem',
+            fontWeight: 600,
+            color: cfg.color
+        }}>
+            {cfg.text}
+        </span>
+    );
+}
+
+function StatusBadge({ status }: { status: string }) {
+    const config: Record<string, { icon: React.ReactNode; color: string }> = {
+        Present: { icon: <Check size={12} />, color: '#30d158' },
+        Maybe: { icon: <HelpCircle size={12} />, color: '#ffd60a' },
+        NotPresent: { icon: <X size={12} />, color: '#ff453a' },
+    };
+
+    const cfg = config[status];
+    if (!cfg) return (
+        <div style={{
+            width: 24,
+            height: 24,
+            borderRadius: '50%',
+            background: 'rgba(255,255,255,0.1)',
+        }} />
+    );
+
+    return (
+        <div style={{
+            width: 24,
+            height: 24,
+            borderRadius: '50%',
+            background: cfg.color,
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            color: status === 'Present' ? 'black' : 'white',
+        }}>
+            {cfg.icon}
+        </div>
+    );
+}
+
+function PlayerAvatars({
+    players,
+    currentPlayerId,
+    size = 'md',
+}: {
+    players: { id: number; name: string; status: string }[];
+    currentPlayerId: number;
+    size?: 'sm' | 'md';
+}) {
+    const dimensions = size === 'sm' ? 26 : 34;
+    const fontSize = size === 'sm' ? '0.65rem' : '0.8rem';
+
+    return (
+        <div style={{ display: 'flex', marginLeft: 4 }}>
+            {players.map((player, i) => {
+                const color = player.status === 'Present' ? '#30d158' : '#ffd60a';
+                const isMe = player.id === currentPlayerId;
+
+                return (
+                    <motion.div
+                        key={player.id}
+                        initial={{ scale: 0, opacity: 0 }}
+                        animate={{ scale: 1, opacity: 1 }}
+                        transition={{ delay: i * 0.04 }}
+                        style={{
+                            width: dimensions,
+                            height: dimensions,
+                            borderRadius: '50%',
+                            background: color,
+                            color: 'black',
+                            display: 'flex',
+                            alignItems: 'center',
+                            justifyContent: 'center',
+                            fontSize,
+                            fontWeight: 700,
+                            marginLeft: i > 0 ? -10 : 0,
+                            border: isMe ? '2px solid white' : '2px solid rgba(20,20,25,0.9)',
+                            boxShadow: isMe ? '0 0 12px rgba(255,255,255,0.3)' : 'none',
+                        }}
+                        title={player.name}
+                    >
+                        {player.name.charAt(0)}
+                    </motion.div>
+                );
+            })}
+        </div>
+    );
+}
+
+function Confetti() {
+    const colors = ['#30d158', '#0a84ff', '#5e5ce6', '#ff453a', '#ffd60a'];
+
+    return (
+        <div style={{
+            position: 'absolute',
+            inset: 0,
+            overflow: 'hidden',
+            pointerEvents: 'none',
+            zIndex: 50,
+        }}>
+            {[...Array(25)].map((_, i) => {
+                const angle = (i / 25) * Math.PI * 2;
+                const distance = 100 + Math.random() * 150;
+
+                return (
+                    <motion.div
+                        key={i}
+                        initial={{
+                            x: '50%',
+                            y: '60%',
+                            scale: 0,
+                            opacity: 1
+                        }}
+                        animate={{
+                            x: `calc(50% + ${Math.cos(angle) * distance}px)`,
+                            y: `calc(60% + ${Math.sin(angle) * distance}px)`,
+                            scale: [0, 1.5, 0],
+                            opacity: [1, 1, 0],
+                            rotate: Math.random() * 720,
+                        }}
+                        transition={{ duration: 1, ease: 'easeOut' }}
+                        style={{
+                            position: 'absolute',
+                            width: 8 + Math.random() * 6,
+                            height: 8 + Math.random() * 6,
+                            borderRadius: Math.random() > 0.5 ? '50%' : 2,
+                            background: colors[i % colors.length],
+                        }}
+                    />
+                );
+            })}
+        </div>
+    );
+}
+
+function SquadModal({
+    matchName,
+    roster,
+    currentPlayerId,
+    onClose,
+}: {
+    matchName: string;
+    roster: { id: number; name: string; status: string }[];
+    currentPlayerId: number;
+    onClose: () => void;
+}) {
+    const present = roster.filter(p => p.status === 'Present');
+    const maybe = roster.filter(p => p.status === 'Maybe');
+    const absent = roster.filter(p => p.status === 'NotPresent');
+    const unknown = roster.filter(p => p.status === 'Unknown');
+
+    const statusGroups = [
+        { title: 'Coming', players: present, color: '#30d158', emoji: '✅' },
+        { title: 'Maybe', players: maybe, color: '#ffd60a', emoji: '🤔' },
+        { title: 'Not Coming', players: absent, color: '#ff453a', emoji: '❌' },
+        { title: 'No Response', players: unknown, color: 'rgba(255,255,255,0.4)', emoji: '❓' },
+    ];
+
+    // Use portal to render modal at document body level
+    if (typeof document === 'undefined') return null;
+
+    const modalContent = (
+        <>
+            {/* Overlay */}
+            <motion.div
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                exit={{ opacity: 0 }}
+                onClick={onClose}
+                style={{
+                    position: 'fixed',
+                    top: 0,
+                    left: 0,
+                    right: 0,
+                    bottom: 0,
+                    background: 'rgba(0, 0, 0, 0.85)',
+                    backdropFilter: 'blur(20px)',
+                    WebkitBackdropFilter: 'blur(20px)',
+                    zIndex: 10000,
+                }}
+            />
+
+            {/* Modal Container */}
+            <div
+                style={{
+                    position: 'fixed',
+                    top: 0,
+                    left: 0,
+                    right: 0,
+                    bottom: 0,
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    padding: 20,
+                    zIndex: 10001,
+                    pointerEvents: 'none',
+                }}
+            >
+                <motion.div
+                    initial={{ opacity: 0, scale: 0.9, y: 20 }}
+                    animate={{ opacity: 1, scale: 1, y: 0 }}
+                    exit={{ opacity: 0, scale: 0.9, y: 20 }}
+                    transition={{ type: 'spring', stiffness: 400, damping: 30 }}
+                    style={{
+                        width: '100%',
+                        maxWidth: 360,
+                        maxHeight: 'calc(100dvh - 100px)',
+                        display: 'flex',
+                        flexDirection: 'column',
+                        pointerEvents: 'auto',
+                        background: 'rgba(25, 25, 30, 0.98)',
+                        backdropFilter: 'blur(60px)',
+                        WebkitBackdropFilter: 'blur(60px)',
+                        borderRadius: 24,
+                        border: '0.5px solid rgba(255, 255, 255, 0.12)',
+                        boxShadow: '0 24px 80px rgba(0, 0, 0, 0.8)',
+                        overflow: 'hidden',
+                    }}
+                >
+                    {/* Header - Fixed at top */}
+                    <div style={{
+                        padding: '20px 20px 16px',
+                        borderBottom: '0.5px solid rgba(255, 255, 255, 0.1)',
+                        background: 'rgba(25, 25, 30, 0.98)',
+                        flexShrink: 0,
+                    }}>
+                        <div style={{
+                            display: 'flex',
+                            alignItems: 'center',
+                            justifyContent: 'space-between',
+                        }}>
+                            <h2 style={{
+                                fontSize: '1.25rem',
+                                fontWeight: 700,
+                                margin: 0,
+                                color: 'white',
+                            }}>
+                                Squad
+                            </h2>
+                            <motion.button
+                                onClick={onClose}
+                                whileTap={{ scale: 0.9 }}
+                                style={{
+                                    width: 32,
+                                    height: 32,
+                                    borderRadius: 9999,
+                                    border: 'none',
+                                    background: 'rgba(255, 255, 255, 0.08)',
+                                    color: 'rgba(255, 255, 255, 0.6)',
+                                    cursor: 'pointer',
+                                    display: 'flex',
+                                    alignItems: 'center',
+                                    justifyContent: 'center',
+                                }}
+                            >
+                                <X size={16} />
+                            </motion.button>
+                        </div>
+                        <span style={{
+                            fontSize: '0.85rem',
+                            color: 'rgba(255,255,255,0.4)',
+                        }}>
+                            {matchName.replace(/-/g, ' – ')}
+                        </span>
+                    </div>
+
+                    {/* Player Groups - Scrollable */}
+                    <div style={{
+                        padding: '12px 20px 20px',
+                        overflowY: 'auto',
+                        flex: 1,
+                    }}>
+                        {statusGroups.map(({ title, players, color, emoji }) => (
+                            players.length > 0 && (
+                                <div key={title} style={{ marginBottom: 16 }}>
+                                    <div style={{
+                                        display: 'flex',
+                                        alignItems: 'center',
+                                        gap: 6,
+                                        marginBottom: 8,
+                                    }}>
+                                        <span>{emoji}</span>
+                                        <span style={{
+                                            fontSize: '0.75rem',
+                                            fontWeight: 600,
+                                            color: color,
+                                            textTransform: 'uppercase',
+                                            letterSpacing: '0.03em',
+                                        }}>
+                                            {title} ({players.length})
+                                        </span>
+                                    </div>
+                                    <div style={{
+                                        display: 'flex',
+                                        flexDirection: 'column',
+                                        gap: 6,
+                                    }}>
+                                        {players.map((player: { id: number; name: string; status: string }) => (
+                                            <div
+                                                key={player.id}
+                                                style={{
+                                                    display: 'flex',
+                                                    alignItems: 'center',
+                                                    gap: 12,
+                                                    padding: '10px 12px',
+                                                    background: player.id === currentPlayerId
+                                                        ? 'rgba(255, 255, 255, 0.08)'
+                                                        : 'rgba(255, 255, 255, 0.03)',
+                                                    borderRadius: 12,
+                                                    border: player.id === currentPlayerId
+                                                        ? '0.5px solid rgba(255, 255, 255, 0.15)'
+                                                        : '0.5px solid transparent',
+                                                }}
+                                            >
+                                                <div style={{
+                                                    width: 36,
+                                                    height: 36,
+                                                    borderRadius: '50%',
+                                                    background: color,
+                                                    color: title === 'No Response' ? 'white' : 'black',
+                                                    display: 'flex',
+                                                    alignItems: 'center',
+                                                    justifyContent: 'center',
+                                                    fontSize: '0.9rem',
+                                                    fontWeight: 700,
+                                                    flexShrink: 0,
+                                                }}>
+                                                    {player.name.charAt(0)}
+                                                </div>
+                                                <span style={{
+                                                    fontSize: '0.95rem',
+                                                    fontWeight: player.id === currentPlayerId ? 600 : 400,
+                                                    color: 'white',
+                                                }}>
+                                                    {player.name}
+                                                    {player.id === currentPlayerId && (
+                                                        <span style={{
+                                                            marginLeft: 6,
+                                                            fontSize: '0.75rem',
+                                                            color: 'rgba(255,255,255,0.4)',
+                                                        }}>
+                                                            (you)
+                                                        </span>
+                                                    )}
+                                                </span>
+                                            </div>
+                                        ))}
+                                    </div>
+                                </div>
+                            )
+                        ))}
+                    </div>
+                </motion.div>
+            </div>
+        </>
+    );
+
+    return createPortal(modalContent, document.body);
+}
+
+// Match Details Modal - Calendar and Maps options
+function MatchDetailsModal({ match, dateObj, onClose }: {
+    match: Match;
+    dateObj: Date;
+    onClose: () => void;
+}) {
+    if (typeof document === 'undefined') return null;
+
+    const mapUrl = match.location
+        ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(match.location)}`
+        : null;
+
+    const appleMapUrl = match.location
+        ? `https://maps.apple.com/?q=${encodeURIComponent(match.location)}`
+        : null;
+
+    const calendarUrl = `https://calendar.google.com/calendar/render?action=TEMPLATE&text=${encodeURIComponent(match.name)}&dates=${dateObj.toISOString().replace(/[-:]/g, '').split('.')[0]}Z/${new Date(dateObj.getTime() + 2 * 60 * 60 * 1000).toISOString().replace(/[-:]/g, '').split('.')[0]}Z&location=${encodeURIComponent(match.location || '')}`;
+
+    const generateICS = () => {
+        const startDate = dateObj.toISOString().replace(/[-:]/g, '').split('.')[0] + 'Z';
+        const endDate = new Date(dateObj.getTime() + 2 * 60 * 60 * 1000).toISOString().replace(/[-:]/g, '').split('.')[0] + 'Z';
+        const ics = `BEGIN:VCALENDAR
+VERSION:2.0
+BEGIN:VEVENT
+DTSTART:${startDate}
+DTEND:${endDate}
+SUMMARY:${match.name}
+LOCATION:${match.location || ''}
+END:VEVENT
+END:VCALENDAR`;
+        const blob = new Blob([ics], { type: 'text/calendar' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `${match.name.replace(/\s/g, '_')}.ics`;
+        a.click();
+        URL.revokeObjectURL(url);
+    };
+
+    const modalContent = (
+        <>
+            <motion.div
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                exit={{ opacity: 0 }}
+                onClick={onClose}
+                style={{
+                    position: 'fixed', top: 0, left: 0, right: 0, bottom: 0,
+                    background: 'rgba(0, 0, 0, 0.85)',
+                    backdropFilter: 'blur(20px)', WebkitBackdropFilter: 'blur(20px)',
+                    zIndex: 10000,
+                }}
+            />
+            <div style={{
+                position: 'fixed', top: 0, left: 0, right: 0, bottom: 0,
+                display: 'flex', alignItems: 'center', justifyContent: 'center',
+                padding: 20, zIndex: 10001, pointerEvents: 'none',
+            }}>
+                <motion.div
+                    initial={{ opacity: 0, scale: 0.9, y: 20 }}
+                    animate={{ opacity: 1, scale: 1, y: 0 }}
+                    exit={{ opacity: 0, scale: 0.9, y: 20 }}
+                    transition={{ type: 'spring' as const, stiffness: 400, damping: 30 }}
+                    style={{
+                        width: '100%', maxWidth: 340, pointerEvents: 'auto',
+                        background: 'rgba(25, 25, 30, 0.98)',
+                        backdropFilter: 'blur(60px)', WebkitBackdropFilter: 'blur(60px)',
+                        borderRadius: 24, border: '0.5px solid rgba(255, 255, 255, 0.12)',
+                        boxShadow: '0 24px 80px rgba(0, 0, 0, 0.8)', overflow: 'hidden',
+                    }}
+                >
+                    <div style={{ padding: 20, borderBottom: '0.5px solid rgba(255, 255, 255, 0.1)' }}>
+                        <h2 style={{ fontSize: '1.25rem', fontWeight: 700, margin: 0, color: 'white', marginBottom: 4 }}>
+                            Match Details
+                        </h2>
+                        <p style={{ fontSize: '0.85rem', color: 'rgba(255,255,255,0.5)', margin: 0 }}>{match.name}</p>
+                    </div>
+
+                    <div style={{ padding: 16, display: 'flex', flexDirection: 'column', gap: 8 }}>
+                        {match.location && (
+                            <>
+                                <div style={{ fontSize: '0.7rem', fontWeight: 600, color: 'rgba(255,255,255,0.4)', textTransform: 'uppercase', marginBottom: 4 }}>Location</div>
+                                <ActionButton icon="📍" title="Apple Maps" subtitle={match.location} href={appleMapUrl!} />
+                                <ActionButton icon="🗺️" title="Google Maps" subtitle="Get directions" href={mapUrl!} />
+                            </>
+                        )}
+                        <div style={{ fontSize: '0.7rem', fontWeight: 600, color: 'rgba(255,255,255,0.4)', textTransform: 'uppercase', marginTop: 12, marginBottom: 4 }}>Calendar</div>
+                        <ActionButton icon="📅" title="Add to Calendar" subtitle="Download .ics file" onClick={generateICS} />
+                        <ActionButton icon="📆" title="Google Calendar" subtitle="Opens in browser" href={calendarUrl} />
+                    </div>
+
+                    <div style={{ padding: '8px 16px 16px' }}>
+                        <motion.button onClick={onClose} whileTap={{ scale: 0.98 }} style={{
+                            width: '100%', padding: 14, background: 'rgba(255, 255, 255, 0.08)',
+                            border: 'none', borderRadius: 14, color: 'white', fontSize: '1rem', fontWeight: 600, cursor: 'pointer',
+                        }}>
+                            Done
+                        </motion.button>
+                    </div>
+                </motion.div>
+            </div>
+        </>
+    );
+    return createPortal(modalContent, document.body);
+}
+
+// Action Button Component for Modal
+function ActionButton({ icon, title, subtitle, href, onClick }: { icon: string; title: string; subtitle: React.ReactNode; href?: string; onClick?: () => void }) {
+    const content = (
+        <motion.div whileTap={{ scale: 0.98 }} style={{
+            display: 'flex', alignItems: 'center', gap: 12, padding: 14,
+            background: 'rgba(255, 255, 255, 0.04)', borderRadius: 14,
+            border: '0.5px solid rgba(255, 255, 255, 0.08)', cursor: 'pointer', textDecoration: 'none',
+        }}>
+            <span style={{ fontSize: '1.5rem' }}>{icon}</span>
+            <div style={{ flex: 1 }}>
+                <div style={{ fontSize: '0.95rem', fontWeight: 600, color: 'white' }}>{title}</div>
+                <div style={{ fontSize: '0.75rem', color: 'rgba(255,255,255,0.5)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{subtitle}</div>
+            </div>
+            <ChevronRight size={16} style={{ color: 'rgba(255,255,255,0.3)' }} />
+        </motion.div>
+    );
+    if (href) return <a href={href} target="_blank" rel="noopener noreferrer" style={{ textDecoration: 'none' }}>{content}</a>;
+    return <div onClick={onClick}>{content}</div>;
+}
+
+// Unified Match Modal with Tabs
+function MatchModal({ match, dateObj, roster, currentPlayerId, onClose }: {
+    match: Match;
+    dateObj: Date;
+    roster: { id: number; name: string; status: string }[];
+    currentPlayerId: number;
+    onClose: () => void;
+}) {
+    const [activeTab, setActiveTab] = useState<'squad' | 'details'>('squad');
+
+    if (typeof document === 'undefined') return null;
+
+    // Squad data
+    const present = roster.filter(p => p.status === 'Present');
+    const maybe = roster.filter(p => p.status === 'Maybe');
+    const absent = roster.filter(p => p.status === 'NotPresent');
+    const unknown = roster.filter(p => p.status === 'Unknown');
+
+    const statusGroups = [
+        { title: 'Coming', players: present, color: '#30d158', emoji: '✅' },
+        { title: 'Maybe', players: maybe, color: '#ffd60a', emoji: '🤔' },
+        { title: 'Not Coming', players: absent, color: '#ff453a', emoji: '❌' },
+        { title: 'No Response', players: unknown, color: 'rgba(255,255,255,0.4)', emoji: '❓' },
+    ];
+
+    // Current user status for calendar
+    const myStatus = roster.find(p => p.id === currentPlayerId)?.status;
+    const calendarTitle = myStatus === 'Present' ? `${match.name} (Confirmed)` : match.name;
+
+    // Determine opponent team (the team that isn't ours)
+    const ownTeams = ['FC Degradé', 'Wille ma ni kunne']; // Our teams
+    const teams = match.name.split('-').map(t => t.trim());
+    const opponentTeam = teams.find(t => !ownTeams.some(own =>
+        t.toLowerCase().includes(own.toLowerCase()) || own.toLowerCase().includes(t.toLowerCase())
+    )) || teams[1] || null;
+
+    // State for LZVV URL
+    const [opponentUrl, setOpponentUrl] = useState<string | null>(null);
+    const [loadingLzvv, setLoadingLzvv] = useState(false);
+
+    // Known teams mapping (Team Name -> LZVV URL) to avoid scraping for common teams
+    const KNOWN_TEAMS: Record<string, string> = {
+        // Comp 101
+        // 'de draperiers': 'https://www.lzvcup.be/teams/detail/101',
+        // 'fc degradé': 'https://www.lzvcup.be/teams/detail/2002',
+        // 'de gouden kuikens': 'https://www.lzvcup.be/teams/detail/141',
+        // 'fc hoorn': 'https://www.lzvcup.be/teams/detail/1084',
+        // 'boitalanta': 'https://www.lzvcup.be/teams/detail/2299',
+        // 'vk gercy': 'https://www.lzvcup.be/teams/detail/409',
+        // 'brüls fc': 'https://www.lzvcup.be/teams/detail/1779',
+        // 'kumvera fc': 'https://www.lzvcup.be/teams/detail/1950',
+        // 'project ballie': 'https://www.lzvcup.be/teams/detail/1901',
+        // 'fc ghb': 'https://www.lzvcup.be/teams/detail/1083',
+        // 'vc brabant': 'https://www.lzvcup.be/teams/detail/287',
+        // 'blauwput ballers': 'https://www.lzvcup.be/teams/detail/2336',
+        // 'fc de johnnyboys': 'https://www.lzvcup.be/teams/detail/870',
+        // // Comp 1319
+        // 'wille ma ni kunne': 'https://www.lzvcup.be/teams/detail/1319',
+        // 'zvc tigers': 'https://www.lzvcup.be/teams/detail/884',
+        // 'los dollos': 'https://www.lzvcup.be/teams/detail/2217',
+        // 'de karpervissers': 'https://www.lzvcup.be/teams/detail/2226',
+        // 'vv schemerboyz': 'https://www.lzvcup.be/teams/detail/1784',
+        // 'fc de planeet': 'https://www.lzvcup.be/teams/detail/437',
+        // 'fc tzit ni mee': 'https://www.lzvcup.be/teams/detail/439',
+        // 'futsal opsinjoor': 'https://www.lzvcup.be/teams/detail/2216',
+        // 'k caracrew sk': 'https://www.lzvcup.be/teams/detail/2573', // Found via search logic previously
+        // 'hattrick': 'https://www.lzvcup.be/teams/detail/2478',
+        // '04united': 'https://www.lzvcup.be/teams/detail/2582',
+    };
+
+    // Fetch opponent URL from LZVV (Hybrid: Map -> Scrape -> Google)
+    useEffect(() => {
+        if (opponentTeam && activeTab === 'details') {
+            const normalizedOpponent = opponentTeam.toLowerCase().trim();
+
+            // 1. Check local map first (Instant)
+            if (KNOWN_TEAMS[normalizedOpponent]) {
+                setOpponentUrl(KNOWN_TEAMS[normalizedOpponent]);
+                return;
+            }
+
+            setLoadingLzvv(true);
+
+            // 2. Scrape if not in map
+            const fetchOpponentUrl = async () => {
+                try {
+                    const COMPETITION_IDS = [101, 1319];
+                    for (const compId of COMPETITION_IDS) {
+                        try {
+                            const proxyUrl = `https://api.allorigins.win/get?url=${encodeURIComponent(`https://www.lzvcup.be/teams/overview/${compId}`)}`;
+                            const response = await fetch(proxyUrl);
+                            if (!response.ok) continue;
+                            const data = await response.json();
+                            const html = data.contents;
+                            if (!html) continue;
+
+                            const teamPattern = /href=["'](?:https?:\/\/www\.lzvcup\.be)?\/teams\/detail\/(\d+)["'][^>]*>([^<]+)</gi;
+                            let match;
+                            while ((match = teamPattern.exec(html)) !== null) {
+                                const teamId = match[1];
+                                const teamName = match[2].trim();
+                                if (teamName.toLowerCase().trim().includes(normalizedOpponent) || normalizedOpponent.includes(teamName.toLowerCase().trim())) {
+                                    setOpponentUrl(`https://www.lzvcup.be/teams/detail/${teamId}`);
+                                    return;
+                                }
+                            }
+                        } catch (err) { console.warn(err); }
+                    }
+                    // 3. Fallback to Google
+                    setOpponentUrl(`https://www.google.com/search?q=lzvv+${encodeURIComponent(opponentTeam)}`);
+                } catch {
+                    setOpponentUrl(`https://www.google.com/search?q=lzvv+${encodeURIComponent(opponentTeam)}`);
+                } finally {
+                    setLoadingLzvv(false);
+                }
+            };
+            fetchOpponentUrl();
+        }
+    }, [opponentTeam, activeTab]);
+
+    // Details data
+    const mapUrl = match.location ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(match.location)}` : null;
+    const appleMapUrl = match.location ? `https://maps.apple.com/?q=${encodeURIComponent(match.location)}` : null;
+    const calendarUrl = `https://calendar.google.com/calendar/render?action=TEMPLATE&text=${encodeURIComponent(calendarTitle)}&dates=${dateObj.toISOString().replace(/[-:]/g, '').split('.')[0]}Z/${new Date(dateObj.getTime() + 2 * 60 * 60 * 1000).toISOString().replace(/[-:]/g, '').split('.')[0]}Z&location=${encodeURIComponent(match.location || '')}`;
+
+    const generateICS = () => {
+        const startDate = dateObj.toISOString().replace(/[-:]/g, '').split('.')[0] + 'Z';
+        const endDate = new Date(dateObj.getTime() + 2 * 60 * 60 * 1000).toISOString().replace(/[-:]/g, '').split('.')[0] + 'Z';
+        const ics = `BEGIN:VCALENDAR\nVERSION:2.0\nBEGIN:VEVENT\nDTSTART:${startDate}\nDTEND:${endDate}\nSUMMARY:${calendarTitle}\nLOCATION:${match.location || ''}\nEND:VEVENT\nEND:VCALENDAR`;
+        const blob = new Blob([ics], { type: 'text/calendar' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `${match.name.replace(/\s/g, '_')}.ics`;
+        a.click();
+        URL.revokeObjectURL(url);
+    };
+
+    const modalContent = (
+        <>
+            <motion.div
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                exit={{ opacity: 0 }}
+                onClick={onClose}
+                style={{
+                    position: 'fixed', top: 0, left: 0, right: 0, bottom: 0,
+                    background: 'rgba(0, 0, 0, 0.85)',
+                    backdropFilter: 'blur(20px)', WebkitBackdropFilter: 'blur(20px)',
+                    zIndex: 10000,
+                }}
+            />
+            <div style={{
+                position: 'fixed', top: 0, left: 0, right: 0, bottom: 0,
+                display: 'flex', alignItems: 'center', justifyContent: 'center',
+                padding: 20, zIndex: 10001, pointerEvents: 'none',
+            }}>
+                <motion.div
+                    initial={{ opacity: 0, scale: 0.9, y: 20 }}
+                    animate={{ opacity: 1, scale: 1, y: 0 }}
+                    exit={{ opacity: 0, scale: 0.9, y: 20 }}
+                    transition={{ type: 'spring' as const, stiffness: 400, damping: 30 }}
+                    style={{
+                        width: '100%', maxWidth: 360,
+                        height: '80vh', maxHeight: 'calc(100dvh - 100px)',
+                        display: 'flex', flexDirection: 'column',
+                        pointerEvents: 'auto',
+                        background: 'rgba(25, 25, 30, 0.98)',
+                        backdropFilter: 'blur(60px)', WebkitBackdropFilter: 'blur(60px)',
+                        borderRadius: 24, border: '0.5px solid rgba(255, 255, 255, 0.12)',
+                        boxShadow: '0 24px 80px rgba(0, 0, 0, 0.8)', overflow: 'hidden',
+                    }}
+                >
+                    {/* Header */}
+                    <div style={{ padding: 20, borderBottom: '0.5px solid rgba(255, 255, 255, 0.1)' }}>
+                        <h2 style={{ fontSize: '1.1rem', fontWeight: 700, margin: 0, color: 'white', marginBottom: 4 }}>
+                            {match.name.replace(/-/g, ' vs ')}
+                        </h2>
+                        <p style={{ fontSize: '0.8rem', color: 'rgba(255,255,255,0.5)', margin: 0 }}>
+                            {dateObj.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' })} • {dateObj.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}
+                        </p>
+                    </div>
+
+                    {/* Tabs */}
+                    <div style={{
+                        display: 'flex', padding: '12px 16px', gap: 8,
+                        borderBottom: '0.5px solid rgba(255, 255, 255, 0.08)',
+                    }}>
+                        {(['squad', 'details'] as const).map(tab => (
+                            <motion.button
+                                key={tab}
+                                onClick={() => setActiveTab(tab)}
+                                whileTap={{ scale: 0.95 }}
+                                style={{
+                                    flex: 1, padding: '10px 16px',
+                                    background: activeTab === tab ? 'rgba(255, 255, 255, 0.1)' : 'transparent',
+                                    border: 'none', borderRadius: 10,
+                                    color: activeTab === tab ? 'white' : 'rgba(255,255,255,0.5)',
+                                    fontSize: '0.85rem', fontWeight: 600,
+                                    cursor: 'pointer',
+                                    transition: 'all 0.2s',
+                                }}
+                            >
+                                {tab === 'squad' ? `Squad (${present.length + maybe.length})` : 'Details'}
+                            </motion.button>
+                        ))}
+                    </div>
+
+                    {/* Tab Content - with transitions */}
+                    <div style={{ padding: 16, overflowY: 'auto', flex: 1 }}>
+                        <AnimatePresence mode="wait">
+                            {activeTab === 'squad' ? (
+                                // Squad Tab
+                                <motion.div
+                                    key="squad"
+                                    initial={{ opacity: 0, x: -20 }}
+                                    animate={{ opacity: 1, x: 0 }}
+                                    exit={{ opacity: 0, x: 20 }}
+                                    transition={{ duration: 0.2 }}
+                                    style={{ display: 'flex', flexDirection: 'column', gap: 16 }}
+                                >
+                                    {statusGroups.map(({ title, players, color, emoji }) => (
+                                        players.length > 0 && (
+                                            <div key={title}>
+                                                <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 8 }}>
+                                                    <span>{emoji}</span>
+                                                    <span style={{ fontSize: '0.75rem', fontWeight: 600, color, textTransform: 'uppercase', letterSpacing: '0.03em' }}>
+                                                        {title} ({players.length})
+                                                    </span>
+                                                </div>
+                                                <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+                                                    {players.map((player) => (
+                                                        <div key={player.id} style={{
+                                                            display: 'flex', alignItems: 'center', gap: 12,
+                                                            padding: '10px 12px',
+                                                            background: player.id === currentPlayerId ? 'rgba(255, 255, 255, 0.08)' : 'rgba(255, 255, 255, 0.03)',
+                                                            borderRadius: 12,
+                                                            border: player.id === currentPlayerId ? '0.5px solid rgba(255, 255, 255, 0.15)' : '0.5px solid transparent',
+                                                        }}>
+                                                            <div style={{
+                                                                width: 32, height: 32, borderRadius: '50%',
+                                                                background: color,
+                                                                color: title === 'No Response' ? 'white' : 'black',
+                                                                display: 'flex', alignItems: 'center', justifyContent: 'center',
+                                                                fontSize: '0.85rem', fontWeight: 700, flexShrink: 0,
+                                                            }}>
+                                                                {player.name.charAt(0)}
+                                                            </div>
+                                                            <span style={{
+                                                                fontSize: '0.9rem',
+                                                                fontWeight: player.id === currentPlayerId ? 600 : 400,
+                                                                color: 'white',
+                                                            }}>
+                                                                {player.name}
+                                                                {player.id === currentPlayerId && <span style={{ marginLeft: 6, fontSize: '0.7rem', color: 'rgba(255,255,255,0.4)' }}>(you)</span>}
+                                                            </span>
+                                                        </div>
+                                                    ))}
+                                                </div>
+                                            </div>
+                                        )
+                                    ))}
+                                </motion.div>
+                            ) : (
+                                // Details Tab
+                                <motion.div
+                                    key="details"
+                                    initial={{ opacity: 0, x: 20 }}
+                                    animate={{ opacity: 1, x: 0 }}
+                                    exit={{ opacity: 0, x: -20 }}
+                                    transition={{ duration: 0.2 }}
+                                    style={{ display: 'flex', flexDirection: 'column', gap: 8 }}
+                                >
+                                    {match.location && (
+                                        <>
+                                            <div style={{ fontSize: '0.7rem', fontWeight: 600, color: 'rgba(255,255,255,0.4)', textTransform: 'uppercase', marginBottom: 4 }}>Location</div>
+                                            <ActionButton icon="📍" title="Apple Maps" subtitle={match.location} href={appleMapUrl!} />
+                                            <ActionButton icon="🗺️" title="Google Maps" subtitle={match.location} href={mapUrl!} />
+                                        </>
+                                    )}
+
+                                    {opponentTeam && (
+                                        <>
+                                            <div style={{ fontSize: '0.7rem', fontWeight: 600, color: 'rgba(255,255,255,0.4)', textTransform: 'uppercase', marginTop: 12, marginBottom: 4 }}>Opponent</div>
+                                            <ActionButton
+                                                icon="⚽"
+                                                title={opponentTeam}
+                                                subtitle={loadingLzvv ? (
+                                                    <span style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                                                        <Loader2 className="animate-spin" size={12} /> Searching...
+                                                    </span>
+                                                ) : "View Team Stats"}
+                                                href={opponentUrl || undefined}
+                                                onClick={() => !opponentUrl && loadingLzvv && alert('Searching for team info...')}
+                                            />
+                                        </>
+                                    )}
+
+                                    <div style={{ fontSize: '0.7rem', fontWeight: 600, color: 'rgba(255,255,255,0.4)', textTransform: 'uppercase', marginTop: 12, marginBottom: 4 }}>Calendar</div>
+                                    <ActionButton icon="📅" title="Add to Calendar" subtitle="Download .ics file" onClick={generateICS} />
+                                    <ActionButton icon="📆" title="Google Calendar" subtitle={dateObj.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })} href={calendarUrl} />
+                                </motion.div>
+                            )}
+                        </AnimatePresence>
+                    </div>
+
+                    {/* Close button */}
+                    <div style={{ padding: '8px 16px 16px' }}>
+                        <motion.button onClick={onClose} whileTap={{ scale: 0.98 }} style={{
+                            width: '100%', padding: 14, background: 'rgba(255, 255, 255, 0.08)',
+                            border: 'none', borderRadius: 14, color: 'white', fontSize: '1rem', fontWeight: 600, cursor: 'pointer',
+                        }}>
+                            Done
+                        </motion.button>
+                    </div>
+                </motion.div>
+            </div>
+        </>
+    );
+
+    return createPortal(modalContent, document.body);
 }
