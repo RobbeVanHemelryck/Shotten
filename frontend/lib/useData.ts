@@ -18,9 +18,9 @@ import {
 // Toggle this to switch between mock and live backend
 // Can be controlled via Settings panel
 export const getUseMockData = (): boolean => {
-    if (typeof window === 'undefined') return true;
+    if (typeof window === 'undefined') return false;
     const stored = localStorage.getItem('useMockData');
-    return stored === null ? true : stored === 'true';
+    return stored === null ? false : stored === 'true'; // Default to false (Real Data)
 };
 
 export const setUseMockData = (value: boolean): void => {
