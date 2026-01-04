@@ -33,6 +33,35 @@ export const setUseMockData = (value: boolean): void => {
 const BASE_URL = 'https://shotten-be.taltiko.com';
 
 // =============================================================================
+// STANDALONE FETCH FUNCTIONS
+// =============================================================================
+
+export async function fetchAllPlayersData(): Promise<Player[]> {
+    if (getUseMockData()) {
+        await new Promise(r => setTimeout(r, 300));
+        return [...MOCK_PLAYERS].sort((a, b) => a.name.localeCompare(b.name));
+    }
+    const res = await fetch(`${BASE_URL}/api/Players`);
+    if (!res.ok) throw new Error('Failed to fetch players');
+    const data = await res.json();
+    return data.sort((a: Player, b: Player) => a.name.localeCompare(b.name));
+}
+
+export async function fetchPlayerMatchesData(playerId: number): Promise<Match[]> {
+    if (getUseMockData()) {
+        await new Promise(r => setTimeout(r, 400));
+        return getMatchesForPlayer(playerId);
+    }
+    const res = await fetch(`${BASE_URL}/api/Matches?playerId=${playerId}`);
+    if (!res.ok) throw new Error('Failed to fetch matches');
+    const data = await res.json();
+    data.sort((a: Match, b: Match) =>
+        new Date(a.date).getTime() - new Date(b.date).getTime()
+    );
+    return data;
+}
+
+// =============================================================================
 // DATA HOOKS
 // =============================================================================
 

@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { fetchMatches, fetchPlayers } from '@/lib/api';
+import { fetchPlayerMatchesData as fetchMatches, fetchAllPlayersData as fetchPlayers } from '@/lib/useData';
 import { motion } from 'framer-motion';
 import { Trophy, ArrowLeft, Activity, Ghost, HelpCircle, Star } from 'lucide-react';
 import Link from 'next/link';
@@ -19,28 +19,15 @@ export default function StatsPage() {
     useEffect(() => {
         async function load() {
             try {
-                // Fetch ALL matches (we need a way to fetch all matches, currently api is by playerId or all?)
-                // API definition: fetchMatches(playerId)
-                // If we want GLOBAL stats, we might need to fetch for a dummy player or check if API supports no player ID.
-                // Assuming fetchMatches() without ID might return all? Let's check api.ts or try fetching with a known ID and filter?
-                // Actually the API endpoint `GET /api/Matches?playerId={playerId}` seems to filter by attendance of that player?
-                // Wait, if I pass a player ID, I get matches relevant to them.
-                // If I want stats for ALL players, I need all matches.
-                // Let's assume fetching with any valid player ID returns the matches for the team they are in.
-                // Ideally, we fetch matches for a "default" player or just one player and assume it covers the team's matches.
-                // Better yet: Iterate over players? No that's too heavy.
-                // Let's rely on fetchMatches for the currently selected player (localStorage) or just fetch for ID=1 and hope it works for now
-                // OR checking `api.ts` to see if there is `fetchMatches` without args.
-
-                // Workaround: We will use the `fetchMatches` with the ID from localStorage if available, or just fetch players first and use the first one.
+                // Fetch players first to get a valid ID for fetching matches
+                // We use the first player to get the schedule, assuming all players share roughly the same team schedule
 
                 const players = await fetchPlayers();
                 if (players.length === 0) return;
 
                 // Just use the first player to get the match schedule. 
                 // Assumption: specific matches might vary by team, but we want generally "Who comes the most".
-                // Actually, if players are in different teams, this is tricky.
-                // But the user seems to treat this as one "Shotten" team app.
+
 
                 const allMatches = await fetchMatches(players[0].id);
 
