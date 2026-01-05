@@ -2,7 +2,7 @@
 
 import { useState, useEffect, useMemo } from 'react';
 import { createPortal } from 'react-dom';
-import { motion, AnimatePresence } from 'framer-motion';
+import { motion, AnimatePresence, PanInfo } from 'framer-motion';
 import { MapPin, Check, X, HelpCircle, Users, ChevronRight, CalendarPlus, Loader2 } from 'lucide-react';
 import { useUpdateAttendance } from '@/lib/useData';
 import type { Match, Player } from '@/lib/mockData';
@@ -1187,6 +1187,22 @@ function MatchModal({ match, dateObj, roster, currentPlayerId, onClose }: {
 }) {
     const [activeTab, setActiveTab] = useState<'squad' | 'details'>('squad');
 
+    // Swipe navigation between tabs
+    const handleTabSwipe = (_: MouseEvent | TouchEvent | PointerEvent, info: PanInfo) => {
+        const threshold = 50;
+        const velocity = info.velocity.x;
+        const offset = info.offset.x;
+
+        // Swipe left -> go to details (if on squad)
+        if ((velocity < -500 || offset < -threshold) && activeTab === 'squad') {
+            setActiveTab('details');
+        }
+        // Swipe right -> go to squad (if on details)
+        else if ((velocity > 500 || offset > threshold) && activeTab === 'details') {
+            setActiveTab('squad');
+        }
+    };
+
     if (typeof document === 'undefined') return null;
 
     // Squad data
@@ -1385,8 +1401,14 @@ function MatchModal({ match, dateObj, roster, currentPlayerId, onClose }: {
                         ))}
                     </div>
 
-                    {/* Tab Content - with transitions */}
-                    <div style={{ padding: 16, overflowY: 'auto', flex: 1 }}>
+                    {/* Tab Content - with transitions and swipe support */}
+                    <motion.div
+                        drag="x"
+                        dragConstraints={{ left: 0, right: 0 }}
+                        dragElastic={0.2}
+                        onDragEnd={handleTabSwipe}
+                        style={{ padding: 16, overflowY: 'auto', flex: 1, touchAction: 'pan-y pinch-zoom' }}
+                    >
                         <AnimatePresence mode="wait">
                             {activeTab === 'squad' ? (
                                 // Squad Tab
@@ -1481,7 +1503,7 @@ function MatchModal({ match, dateObj, roster, currentPlayerId, onClose }: {
                                 </motion.div>
                             )}
                         </AnimatePresence>
-                    </div>
+                    </motion.div>
 
                     {/* Close button */}
                     <div style={{ padding: '8px 16px 16px' }}>

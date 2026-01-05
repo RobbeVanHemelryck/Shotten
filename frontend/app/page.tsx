@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState, useCallback, useRef, Suspense } from 'react';
+import { useEffect, useState, useCallback, Suspense } from 'react';
 import { AnimatePresence, motion, PanInfo } from 'framer-motion';
 import { useSearchParams, useRouter, usePathname } from 'next/navigation';
 import PlayerSelect from '@/components/PlayerSelect';
@@ -15,9 +15,7 @@ function HomeContent() {
     const [selectedPlayerId, setSelectedPlayerId] = useState<number | null>(null);
     const [loading, setLoading] = useState(true);
     const [currentView, setCurrentView] = useState<View>('home');
-    const [slideDirection, setSlideDirection] = useState<'left' | 'right'>('left');
     const [isDragging, setIsDragging] = useState(false);
-    const previousView = useRef<View>(currentView);
     const searchParams = useSearchParams();
     const router = useRouter();
     const pathname = usePathname();
@@ -27,14 +25,14 @@ function HomeContent() {
         if (stored) {
             setSelectedPlayerId(parseInt(stored, 10));
         }
-        
+
         // Check for view parameter in URL to handle navigation from version page
-    // Use optional chaining to handle potential undefined searchParams during SSR
+        // Use optional chaining to handle potential undefined searchParams during SSR
         const viewParam = searchParams?.get('view');
         if (viewParam && views.includes(viewParam as View)) {
             setCurrentView(viewParam as View);
         }
-        
+
         setLoading(false);
     }, [searchParams]);
 
@@ -47,20 +45,12 @@ function HomeContent() {
         localStorage.removeItem('selectedPlayerId');
         setSelectedPlayerId(null);
         setCurrentView('home');
-        
+
         // Reset URL when logging out
         router.replace(pathname, { scroll: false });
     };
 
-    const handleNavChange = useCallback((view: View, direction?: 'left' | 'right') => {
-        const currentIndex = views.indexOf(currentView);
-        const newIndex = views.indexOf(view);
-
-        // Determine direction based on index if not provided
-        const actualDirection = direction ?? (newIndex > currentIndex ? 'left' : 'right');
-
-        previousView.current = currentView;
-        setSlideDirection(actualDirection);
+    const handleNavChange = useCallback((view: View) => {
         setCurrentView(view);
 
         // Update URL with view parameter
@@ -70,21 +60,21 @@ function HomeContent() {
         } else {
             params.set('view', view);
         }
-        
+
         // Use router.replace to update URL without reloading
         router.replace(`${pathname}?${params.toString()}`, { scroll: false });
 
         // Scroll to top on view change
         window.scrollTo({ top: 0, behavior: 'smooth' });
-    }, [currentView, searchParams, router, pathname]);
+    }, [searchParams, router, pathname]);
 
     // Navigate to adjacent view based on direction
     const navigateByDirection = useCallback((direction: 'left' | 'right') => {
         const currentIndex = views.indexOf(currentView);
         if (direction === 'left' && currentIndex < views.length - 1) {
-            handleNavChange(views[currentIndex + 1], 'left');
+            handleNavChange(views[currentIndex + 1]);
         } else if (direction === 'right' && currentIndex > 0) {
-            handleNavChange(views[currentIndex - 1], 'right');
+            handleNavChange(views[currentIndex - 1]);
         }
     }, [currentView, handleNavChange]);
 
@@ -117,24 +107,7 @@ function HomeContent() {
         );
     }
 
-    // Animation variants for iOS-style horizontal slide
-    const slideVariants = {
-        enter: (direction: 'left' | 'right') => ({
-            x: direction === 'left' ? '100%' : '-100%',
-            opacity: 0,
-            scale: 0.95,
-        }),
-        center: {
-            x: 0,
-            opacity: 1,
-            scale: 1,
-        },
-        exit: (direction: 'left' | 'right') => ({
-            x: direction === 'left' ? '-100%' : '100%',
-            opacity: 0,
-            scale: 1,
-        }),
-    };
+
 
     return (
         <main style={{ overflow: 'hidden' }}>
@@ -151,21 +124,9 @@ function HomeContent() {
                     </motion.div>
                 ) : (
                     <motion.div
-                        key={currentView}
-                        custom={slideDirection}
-                        variants={slideVariants}
-                        initial="enter"
-                        animate="center"
-                        exit="exit"
-                        transition={{
-                            type: 'spring',
-                            stiffness: 450,
-                            damping: 40,
-                            mass: 0.8,
-                        }}
                         drag="x"
                         dragConstraints={{ left: 0, right: 0 }}
-                        dragElastic={0.1}
+                        dragElastic={0.15}
                         onDragStart={() => setIsDragging(true)}
                         onDragEnd={handleDragEnd}
                         style={{
