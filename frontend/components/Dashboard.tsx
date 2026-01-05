@@ -211,18 +211,43 @@ export default function Dashboard({ playerId, currentView, onLogout }: Dashboard
                                     {upcomingMatches.map((match, i) => (
                                         <motion.div
                                             key={match.id}
-                                            initial={{ opacity: 0, y: 20 }}
-                                            whileInView={{ opacity: 1, y: 0 }}
+                                            style={{ position: 'relative', height: '100%', width: '100%' }}
+                                            initial={{ opacity: 1 }} // Start visible
+                                            whileInView={{ opacity: 1 }} // Stay visible
                                             viewport={{ once: true }}
-                                            transition={{ delay: i * 0.05 }}
                                         >
-                                            <MatchCard
-                                                match={match}
-                                                currentPlayerId={playerId}
-                                                allPlayers={players}
-                                                onUpdate={handleUpdate}
-                                                variant="compact"
+                                            {/* Skeleton placeholder - shows immediately, then fades out */}
+                                            <motion.div
+                                                className="skeleton"
+                                                style={{
+                                                    position: 'absolute',
+                                                    width: '100%',
+                                                    height: '100%',
+                                                    borderRadius: 24,
+                                                    top: 0,
+                                                    left: 0,
+                                                    zIndex: 1
+                                                }}
+                                                initial={{ opacity: 1 }}
+                                                animate={{ opacity: 0 }}
+                                                transition={{ delay: i * 0.05, duration: 0.5 }}
                                             />
+
+                                            {/* Actual content - fades in after skeleton */}
+                                            <motion.div
+                                                style={{ position: 'relative', zIndex: 2 }}
+                                                initial={{ opacity: 0, y: 20 }}
+                                                animate={{ opacity: 1, y: 0 }}
+                                                transition={{ delay: i * 0.05 + 0.2, duration: 0.5 }}
+                                            >
+                                                <MatchCard
+                                                    match={match}
+                                                    currentPlayerId={playerId}
+                                                    allPlayers={players}
+                                                    onUpdate={handleUpdate}
+                                                    variant="compact"
+                                                />
+                                            </motion.div>
                                         </motion.div>
                                     ))}
                                 </div>
@@ -239,18 +264,43 @@ export default function Dashboard({ playerId, currentView, onLogout }: Dashboard
                                     {pastMatches.slice(0, 4).map((match, i) => (
                                         <motion.div
                                             key={match.id}
-                                            initial={{ opacity: 0 }}
-                                            whileInView={{ opacity: 1 }}
+                                            style={{ position: 'relative', height: '100%', width: '100%' }}
+                                            initial={{ opacity: 1 }} // Start visible
+                                            whileInView={{ opacity: 1 }} // Stay visible
                                             viewport={{ once: true }}
-                                            transition={{ delay: i * 0.05 }}
                                         >
-                                            <MatchCard
-                                                match={match}
-                                                currentPlayerId={playerId}
-                                                allPlayers={players}
-                                                onUpdate={handleUpdate}
-                                                variant="compact"
+                                            {/* Skeleton placeholder - shows immediately, then fades out */}
+                                            <motion.div
+                                                className="skeleton"
+                                                style={{
+                                                    position: 'absolute',
+                                                    width: '100%',
+                                                    height: '100%',
+                                                    borderRadius: 24,
+                                                    top: 0,
+                                                    left: 0,
+                                                    zIndex: 1
+                                                }}
+                                                initial={{ opacity: 1 }}
+                                                animate={{ opacity: 0 }}
+                                                transition={{ delay: i * 0.05, duration: 0.5 }}
                                             />
+
+                                            {/* Actual content - fades in after skeleton */}
+                                            <motion.div
+                                                style={{ position: 'relative', zIndex: 2 }}
+                                                initial={{ opacity: 0, y: 20 }}
+                                                animate={{ opacity: 1, y: 0 }}
+                                                transition={{ delay: i * 0.05 + 0.2, duration: 0.5 }}
+                                            >
+                                                <MatchCard
+                                                    match={match}
+                                                    currentPlayerId={playerId}
+                                                    allPlayers={players}
+                                                    onUpdate={handleUpdate}
+                                                    variant="compact"
+                                                />
+                                            </motion.div>
                                         </motion.div>
                                     ))}
                                 </div>

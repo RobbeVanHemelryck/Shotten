@@ -1,8 +1,8 @@
 'use client';
 
-import { useEffect, useState, useCallback, useRef } from 'react';
+import { useEffect, useState, useCallback, useRef, Suspense } from 'react';
 import { AnimatePresence, motion, PanInfo } from 'framer-motion';
-import { useSearchParams } from 'next/navigation';
+import { useSearchParams, useRouter, usePathname } from 'next/navigation';
 import PlayerSelect from '@/components/PlayerSelect';
 import Dashboard from '@/components/Dashboard';
 import FloatingNav from '@/components/FloatingNav';
@@ -11,7 +11,7 @@ type View = 'home' | 'stats' | 'settings';
 
 const views: View[] = ['home', 'stats', 'settings'];
 
-export default function Home() {
+function HomeContent() {
     const [selectedPlayerId, setSelectedPlayerId] = useState<number | null>(null);
     const [loading, setLoading] = useState(true);
     const [currentView, setCurrentView] = useState<View>('home');
@@ -19,6 +19,8 @@ export default function Home() {
     const [isDragging, setIsDragging] = useState(false);
     const previousView = useRef<View>(currentView);
     const searchParams = useSearchParams();
+    const router = useRouter();
+    const pathname = usePathname();
 
     useEffect(() => {
         const stored = localStorage.getItem('selectedPlayerId');
@@ -27,7 +29,8 @@ export default function Home() {
         }
         
         // Check for view parameter in URL to handle navigation from version page
-        const viewParam = searchParams.get('view');
+    // Use optional chaining to handle potential undefined searchParams during SSR
+        const viewParam = searchParams?.get('view');
         if (viewParam && views.includes(viewParam as View)) {
             setCurrentView(viewParam as View);
         }
@@ -44,6 +47,9 @@ export default function Home() {
         localStorage.removeItem('selectedPlayerId');
         setSelectedPlayerId(null);
         setCurrentView('home');
+        
+        // Reset URL when logging out
+        router.replace(pathname, { scroll: false });
     };
 
     const handleNavChange = useCallback((view: View, direction?: 'left' | 'right') => {
@@ -57,9 +63,20 @@ export default function Home() {
         setSlideDirection(actualDirection);
         setCurrentView(view);
 
+        // Update URL with view parameter
+        const params = new URLSearchParams(searchParams.toString());
+        if (view === 'home') {
+            params.delete('view'); // Clean URL for home view
+        } else {
+            params.set('view', view);
+        }
+        
+        // Use router.replace to update URL without reloading
+        router.replace(`${pathname}?${params.toString()}`, { scroll: false });
+
         // Scroll to top on view change
         window.scrollTo({ top: 0, behavior: 'smooth' });
-    }, [currentView]);
+    }, [currentView, searchParams, router, pathname]);
 
     // Navigate to adjacent view based on direction
     const navigateByDirection = useCallback((direction: 'left' | 'right') => {
@@ -174,6 +191,18 @@ export default function Home() {
                 />
             )}
         </main>
+    );
+}
+
+export default function Home() {
+    return (
+        <Suspense fallback={(
+            <div className="flex-center" style={{ minHeight: '100dvh' }}>
+                <div className="spinner" />
+            </div>
+        )}>
+            <HomeContent />
+        </Suspense>
     );
 }
 

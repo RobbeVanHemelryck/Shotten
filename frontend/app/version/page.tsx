@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useState, Suspense } from 'react';
 import { motion } from 'framer-motion';
 import { ArrowLeft, GitCommit, Clock, Tag } from 'lucide-react';
 import Link from 'next/link';
@@ -12,7 +12,7 @@ interface VersionInfo {
   buildTimestamp: string;
 }
 
-export default function VersionPage() {
+function VersionPageContent() {
   const [versionInfo, setVersionInfo] = useState<VersionInfo | null>(null);
   const [loading, setLoading] = useState(true);
   const searchParams = useSearchParams();
@@ -148,6 +148,18 @@ export default function VersionPage() {
         )}
       </motion.div>
     </div>
+  );
+}
+
+export default function VersionPage() {
+  return (
+    <Suspense fallback={(
+      <div className="container flex-center" style={{ minHeight: '100dvh' }}>
+        <div className="spinner" />
+      </div>
+    )}>
+      <VersionPageContent />
+    </Suspense>
   );
 }
 
