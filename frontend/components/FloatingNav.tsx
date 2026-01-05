@@ -24,8 +24,8 @@ export default function FloatingNav({ currentView, onNavigate }: FloatingNavProp
     // Calculate which nav item the drag is currently over
     const calculateDragTarget = useCallback((x: number): View | null => {
         const currentIndex = navItems.findIndex(item => item.id === currentView);
-        const itemWidth = 58; // 52px button + 6px gap
-        const threshold = itemWidth / 2;
+        const itemWidth = 58;
+        const threshold = itemWidth / 2.5;
 
         if (x < -threshold && currentIndex < navItems.length - 1) {
             return navItems[currentIndex + 1].id;
@@ -43,15 +43,14 @@ export default function FloatingNav({ currentView, onNavigate }: FloatingNavProp
     const handleDragEnd = useCallback((_: MouseEvent | TouchEvent | PointerEvent, info: PanInfo) => {
         setIsDragging(false);
         const currentIndex = navItems.findIndex(item => item.id === currentView);
-        const itemWidth = 58;
-        const threshold = 30;
+        const threshold = 25;
         const velocity = info.velocity.x;
         const offset = info.offset.x;
 
         // Navigate based on drag direction
-        if ((velocity < -300 || offset < -threshold) && currentIndex < navItems.length - 1) {
+        if ((velocity < -400 || offset < -threshold) && currentIndex < navItems.length - 1) {
             onNavigate(navItems[currentIndex + 1].id);
-        } else if ((velocity > 300 || offset > threshold) && currentIndex > 0) {
+        } else if ((velocity > 400 || offset > threshold) && currentIndex > 0) {
             onNavigate(navItems[currentIndex - 1].id);
         }
 
@@ -142,7 +141,7 @@ export default function FloatingNav({ currentView, onNavigate }: FloatingNavProp
                                             type: 'spring',
                                             stiffness: 500,
                                             damping: 35,
-                                            mass: 1,
+                                            mass: 0.8,
                                         }}
                                         style={{
                                             position: 'absolute',

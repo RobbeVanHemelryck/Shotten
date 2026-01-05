@@ -91,32 +91,35 @@ export default function Home() {
         );
     }
 
-    // Animation variants for horizontal slide
+    // Animation variants for iOS-style horizontal slide
     const slideVariants = {
         enter: (direction: 'left' | 'right') => ({
-            x: direction === 'left' ? '-30%' : '30%',
+            x: direction === 'left' ? '100%' : '-100%',
             opacity: 0,
+            scale: 0.95,
         }),
         center: {
             x: 0,
             opacity: 1,
+            scale: 1,
         },
         exit: (direction: 'left' | 'right') => ({
-            x: direction === 'left' ? '30%' : '-30%',
+            x: direction === 'left' ? '-25%' : '25%',
             opacity: 0,
+            scale: 0.95,
         }),
     };
 
     return (
         <main style={{ overflow: 'hidden' }}>
-            <AnimatePresence mode="wait" initial={false}>
+            <AnimatePresence initial={false} mode="popLayout">
                 {!selectedPlayerId ? (
                     <motion.div
                         key="player-select"
                         initial={{ opacity: 0 }}
                         animate={{ opacity: 1 }}
                         exit={{ opacity: 0, scale: 0.95, filter: 'blur(10px)' }}
-                        transition={{ duration: 0.4 }}
+                        transition={{ duration: 0.35 }}
                     >
                         <PlayerSelect onSelect={handlePlayerSelect} />
                     </motion.div>
@@ -129,17 +132,20 @@ export default function Home() {
                         animate="center"
                         exit="exit"
                         transition={{
-                            x: { type: 'spring', stiffness: 300, damping: 30 },
-                            opacity: { duration: 0.2 },
+                            type: 'spring',
+                            stiffness: 450,
+                            damping: 40,
+                            mass: 0.8,
                         }}
                         drag="x"
                         dragConstraints={{ left: 0, right: 0 }}
-                        dragElastic={0.15}
+                        dragElastic={0.1}
                         onDragStart={() => setIsDragging(true)}
                         onDragEnd={handleDragEnd}
                         style={{
                             touchAction: 'pan-y pinch-zoom',
                             cursor: isDragging ? 'grabbing' : undefined,
+                            width: '100%',
                         }}
                     >
                         <Dashboard
