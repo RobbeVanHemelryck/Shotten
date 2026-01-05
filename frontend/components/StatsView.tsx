@@ -247,21 +247,19 @@ export default function StatsView({ matches, players, currentPlayerId }: StatsVi
                                 {i < 3 ? ['🥇', '🥈', '🥉'][i] : `#${i + 1}`}
                             </span>
 
-                            {/* Avatar */}
+                            {/* Avatar - Rank Emoji */}
                             <div style={{
                                 width: 40,
                                 height: 40,
                                 borderRadius: '50%',
                                 background: player.stats.rank.color,
-                                color: 'black',
                                 display: 'flex',
                                 alignItems: 'center',
                                 justifyContent: 'center',
-                                fontSize: '1rem',
-                                fontWeight: 700,
+                                fontSize: '1.25rem',
                                 flexShrink: 0,
                             }}>
-                                {player.name.charAt(0)}
+                                {player.stats.rank.emoji}
                             </div>
 
                             {/* Info - simplified */}

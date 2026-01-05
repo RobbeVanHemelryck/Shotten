@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect, useMemo } from 'react';
+import { useState, useEffect, useMemo, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { motion, AnimatePresence, PanInfo } from 'framer-motion';
 import { MapPin, Check, X, HelpCircle, Users, ChevronRight, CalendarPlus, Loader2 } from 'lucide-react';
@@ -1186,20 +1186,38 @@ function MatchModal({ match, dateObj, roster, currentPlayerId, onClose }: {
     onClose: () => void;
 }) {
     const [activeTab, setActiveTab] = useState<'squad' | 'details'>('squad');
+    const scrollRef = useRef<HTMLDivElement>(null);
+    const squadRef = useRef<HTMLDivElement>(null);
+    const detailsRef = useRef<HTMLDivElement>(null);
 
-    // Swipe navigation between tabs
-    const handleTabSwipe = (_: MouseEvent | TouchEvent | PointerEvent, info: PanInfo) => {
-        const threshold = 50;
-        const velocity = info.velocity.x;
-        const offset = info.offset.x;
+    // Intersection Observer to update tabs on scroll
+    useEffect(() => {
+        const observer = new IntersectionObserver(
+            (entries) => {
+                const visible = entries.find((e) => e.isIntersecting);
+                if (visible) { // Allow update even during scroll for responsiveness
+                    const view = visible.target.getAttribute('data-view') as 'squad' | 'details';
+                    if (view && view !== activeTab) {
+                        setActiveTab(view);
+                    }
+                }
+            },
+            {
+                root: scrollRef.current,
+                threshold: 0.6,
+            }
+        );
 
-        // Swipe left -> go to details (if on squad)
-        if ((velocity < -500 || offset < -threshold) && activeTab === 'squad') {
-            setActiveTab('details');
-        }
-        // Swipe right -> go to squad (if on details)
-        else if ((velocity > 500 || offset > threshold) && activeTab === 'details') {
-            setActiveTab('squad');
+        if (squadRef.current) observer.observe(squadRef.current);
+        if (detailsRef.current) observer.observe(detailsRef.current);
+
+        return () => observer.disconnect();
+    }, [activeTab]);
+
+    const scrollToView = (view: 'squad' | 'details') => {
+        if (scrollRef.current) {
+            const left = view === 'squad' ? 0 : scrollRef.current.clientWidth;
+            scrollRef.current.scrollTo({ left, behavior: 'smooth' });
         }
     };
 
@@ -1384,7 +1402,7 @@ function MatchModal({ match, dateObj, roster, currentPlayerId, onClose }: {
                         {(['squad', 'details'] as const).map(tab => (
                             <motion.button
                                 key={tab}
-                                onClick={() => setActiveTab(tab)}
+                                onClick={() => scrollToView(tab)}
                                 whileTap={{ scale: 0.95 }}
                                 style={{
                                     flex: 1, padding: '10px 16px',
@@ -1401,109 +1419,118 @@ function MatchModal({ match, dateObj, roster, currentPlayerId, onClose }: {
                         ))}
                     </div>
 
-                    {/* Tab Content - with transitions and swipe support */}
-                    <motion.div
-                        drag="x"
-                        dragConstraints={{ left: 0, right: 0 }}
-                        dragElastic={0.2}
-                        onDragEnd={handleTabSwipe}
-                        style={{ padding: 16, overflowY: 'auto', flex: 1, touchAction: 'pan-y pinch-zoom' }}
+                    {/* Scrollable Container */}
+                    <div
+                        ref={scrollRef}
+                        className="scrollbar-hide"
+                        style={{
+                            display: 'flex',
+                            width: '100%',
+                            flex: 1,
+                            overflowX: 'auto',
+                            scrollSnapType: 'x mandatory',
+                            scrollBehavior: 'smooth',
+                        }}
                     >
-                        <AnimatePresence mode="wait">
-                            {activeTab === 'squad' ? (
-                                // Squad Tab
-                                <motion.div
-                                    key="squad"
-                                    initial={{ opacity: 0, x: -20 }}
-                                    animate={{ opacity: 1, x: 0 }}
-                                    exit={{ opacity: 0, x: 20 }}
-                                    transition={{ duration: 0.2 }}
-                                    style={{ display: 'flex', flexDirection: 'column', gap: 16 }}
-                                >
-                                    {statusGroups.map(({ title, players, color, emoji }) => (
-                                        players.length > 0 && (
-                                            <div key={title}>
-                                                <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 8 }}>
-                                                    <span>{emoji}</span>
-                                                    <span style={{ fontSize: '0.75rem', fontWeight: 600, color, textTransform: 'uppercase', letterSpacing: '0.03em' }}>
-                                                        {title} ({players.length})
-                                                    </span>
-                                                </div>
-                                                <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-                                                    {players.map((player) => (
-                                                        <div key={player.id} style={{
-                                                            display: 'flex', alignItems: 'center', gap: 12,
-                                                            padding: '10px 12px',
-                                                            background: player.id === currentPlayerId ? 'rgba(255, 255, 255, 0.08)' : 'rgba(255, 255, 255, 0.03)',
-                                                            borderRadius: 12,
-                                                            border: player.id === currentPlayerId ? '0.5px solid rgba(255, 255, 255, 0.15)' : '0.5px solid transparent',
-                                                        }}>
-                                                            <div style={{
-                                                                width: 32, height: 32, borderRadius: '50%',
-                                                                background: color,
-                                                                color: title === 'No Response' ? 'white' : 'black',
-                                                                display: 'flex', alignItems: 'center', justifyContent: 'center',
-                                                                fontSize: '0.85rem', fontWeight: 700, flexShrink: 0,
-                                                            }}>
-                                                                {player.name.charAt(0)}
-                                                            </div>
-                                                            <span style={{
-                                                                fontSize: '0.9rem',
-                                                                fontWeight: player.id === currentPlayerId ? 600 : 400,
-                                                                color: 'white',
-                                                            }}>
-                                                                {player.name}
-                                                                {player.id === currentPlayerId && <span style={{ marginLeft: 6, fontSize: '0.7rem', color: 'rgba(255,255,255,0.4)' }}>(you)</span>}
-                                                            </span>
-                                                        </div>
-                                                    ))}
-                                                </div>
+                        {/* Squad View */}
+                        <div
+                            ref={squadRef}
+                            data-view="squad"
+                            style={{
+                                minWidth: '100%',
+                                scrollSnapAlign: 'center',
+                                padding: 16,
+                                overflowY: 'auto'
+                            }}
+                        >
+                            <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+                                {statusGroups.map(({ title, players, color, emoji }) => (
+                                    players.length > 0 && (
+                                        <div key={title}>
+                                            <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 8 }}>
+                                                <span>{emoji}</span>
+                                                <span style={{ fontSize: '0.75rem', fontWeight: 600, color, textTransform: 'uppercase', letterSpacing: '0.03em' }}>
+                                                    {title} ({players.length})
+                                                </span>
                                             </div>
-                                        )
-                                    ))}
-                                </motion.div>
-                            ) : (
-                                // Details Tab
-                                <motion.div
-                                    key="details"
-                                    initial={{ opacity: 0, x: 20 }}
-                                    animate={{ opacity: 1, x: 0 }}
-                                    exit={{ opacity: 0, x: -20 }}
-                                    transition={{ duration: 0.2 }}
-                                    style={{ display: 'flex', flexDirection: 'column', gap: 8 }}
-                                >
-                                    {match.location && (
-                                        <>
-                                            <div style={{ fontSize: '0.7rem', fontWeight: 600, color: 'rgba(255,255,255,0.4)', textTransform: 'uppercase', marginBottom: 4 }}>Location</div>
-                                            <ActionButton icon="📍" title="Apple Maps" subtitle={match.location} href={appleMapUrl!} />
-                                            <ActionButton icon="🗺️" title="Google Maps" subtitle={match.location} href={mapUrl!} />
-                                        </>
-                                    )}
+                                            <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+                                                {players.map((player) => (
+                                                    <div key={player.id} style={{
+                                                        display: 'flex', alignItems: 'center', gap: 12,
+                                                        padding: '10px 12px',
+                                                        background: player.id === currentPlayerId ? 'rgba(255, 255, 255, 0.08)' : 'rgba(255, 255, 255, 0.03)',
+                                                        borderRadius: 12,
+                                                        border: player.id === currentPlayerId ? '0.5px solid rgba(255, 255, 255, 0.15)' : '0.5px solid transparent',
+                                                    }}>
+                                                        <div style={{
+                                                            width: 32, height: 32, borderRadius: '50%',
+                                                            background: color,
+                                                            color: title === 'No Response' ? 'white' : 'black',
+                                                            display: 'flex', alignItems: 'center', justifyContent: 'center',
+                                                            fontSize: '0.85rem', fontWeight: 700, flexShrink: 0,
+                                                        }}>
+                                                            {player.name.charAt(0)}
+                                                        </div>
+                                                        <span style={{
+                                                            fontSize: '0.9rem',
+                                                            fontWeight: player.id === currentPlayerId ? 600 : 400,
+                                                            color: 'white',
+                                                        }}>
+                                                            {player.name}
+                                                            {player.id === currentPlayerId && <span style={{ marginLeft: 6, fontSize: '0.7rem', color: 'rgba(255,255,255,0.4)' }}>(you)</span>}
+                                                        </span>
+                                                    </div>
+                                                ))}
+                                            </div>
+                                        </div>
+                                    )
+                                ))}
+                            </div>
+                        </div>
 
-                                    {opponentTeam && (
-                                        <>
-                                            <div style={{ fontSize: '0.7rem', fontWeight: 600, color: 'rgba(255,255,255,0.4)', textTransform: 'uppercase', marginTop: 12, marginBottom: 4 }}>Opponent</div>
-                                            <ActionButton
-                                                icon="⚽"
-                                                title={opponentTeam}
-                                                subtitle={loadingLzvv ? (
-                                                    <span style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                                                        <Loader2 className="animate-spin" size={12} /> Searching...
-                                                    </span>
-                                                ) : "View Team Stats"}
-                                                href={opponentUrl || undefined}
-                                                onClick={() => !opponentUrl && loadingLzvv && alert('Searching for team info...')}
-                                            />
-                                        </>
-                                    )}
+                        {/* Details View */}
+                        <div
+                            ref={detailsRef}
+                            data-view="details"
+                            style={{
+                                minWidth: '100%',
+                                scrollSnapAlign: 'center',
+                                padding: 16,
+                                overflowY: 'auto'
+                            }}
+                        >
+                            <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                                {match.location && (
+                                    <>
+                                        <div style={{ fontSize: '0.7rem', fontWeight: 600, color: 'rgba(255,255,255,0.4)', textTransform: 'uppercase', marginBottom: 4 }}>Location</div>
+                                        <ActionButton icon="📍" title="Apple Maps" subtitle={match.location} href={appleMapUrl!} />
+                                        <ActionButton icon="🗺️" title="Google Maps" subtitle={match.location} href={mapUrl!} />
+                                    </>
+                                )}
 
-                                    <div style={{ fontSize: '0.7rem', fontWeight: 600, color: 'rgba(255,255,255,0.4)', textTransform: 'uppercase', marginTop: 12, marginBottom: 4 }}>Calendar</div>
-                                    <ActionButton icon="📅" title="Add to Calendar" subtitle="Download .ics file" onClick={generateICS} />
-                                    <ActionButton icon="📆" title="Google Calendar" subtitle={dateObj.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })} href={calendarUrl} />
-                                </motion.div>
-                            )}
-                        </AnimatePresence>
-                    </motion.div>
+                                {opponentTeam && (
+                                    <>
+                                        <div style={{ fontSize: '0.7rem', fontWeight: 600, color: 'rgba(255,255,255,0.4)', textTransform: 'uppercase', marginTop: 12, marginBottom: 4 }}>Opponent</div>
+                                        <ActionButton
+                                            icon="⚽"
+                                            title={opponentTeam}
+                                            subtitle={loadingLzvv ? (
+                                                <span style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                                                    <Loader2 className="animate-spin" size={12} /> Searching...
+                                                </span>
+                                            ) : "View Team Stats"}
+                                            href={opponentUrl || undefined}
+                                            onClick={() => !opponentUrl && loadingLzvv && alert('Searching for team info...')}
+                                        />
+                                    </>
+                                )}
+
+                                <div style={{ fontSize: '0.7rem', fontWeight: 600, color: 'rgba(255,255,255,0.4)', textTransform: 'uppercase', marginTop: 12, marginBottom: 4 }}>Calendar</div>
+                                <ActionButton icon="📅" title="Add to Calendar" subtitle="Download .ics file" onClick={generateICS} />
+                                <ActionButton icon="📆" title="Google Calendar" subtitle={dateObj.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })} href={calendarUrl} />
+                            </div>
+                        </div>
+                    </div>
 
                     {/* Close button */}
                     <div style={{ padding: '8px 16px 16px' }}>
