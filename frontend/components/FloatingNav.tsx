@@ -21,11 +21,9 @@ export default function FloatingNav({ currentView, onNavigate }: FloatingNavProp
     const [dragTarget, setDragTarget] = useState<View | null>(null);
     const [isDragging, setIsDragging] = useState(false);
 
-    // Calculate which nav item the drag is currently over
     const calculateDragTarget = useCallback((x: number): View | null => {
         const currentIndex = navItems.findIndex(item => item.id === currentView);
-        const itemWidth = 58;
-        const threshold = itemWidth / 2.5;
+        const threshold = 20;
 
         if (x < -threshold && currentIndex < navItems.length - 1) {
             return navItems[currentIndex + 1].id;
@@ -43,14 +41,13 @@ export default function FloatingNav({ currentView, onNavigate }: FloatingNavProp
     const handleDragEnd = useCallback((_: MouseEvent | TouchEvent | PointerEvent, info: PanInfo) => {
         setIsDragging(false);
         const currentIndex = navItems.findIndex(item => item.id === currentView);
-        const threshold = 25;
+        const threshold = 20;
         const velocity = info.velocity.x;
         const offset = info.offset.x;
 
-        // Navigate based on drag direction
-        if ((velocity < -400 || offset < -threshold) && currentIndex < navItems.length - 1) {
+        if ((velocity < -500 || offset < -threshold) && currentIndex < navItems.length - 1) {
             onNavigate(navItems[currentIndex + 1].id);
-        } else if ((velocity > 400 || offset > threshold) && currentIndex > 0) {
+        } else if ((velocity > 500 || offset > threshold) && currentIndex > 0) {
             onNavigate(navItems[currentIndex - 1].id);
         }
 
@@ -133,7 +130,6 @@ export default function FloatingNav({ currentView, onNavigate }: FloatingNavProp
                                     touchAction: 'none',
                                 }}
                             >
-                                {/* Animated background pill with layoutId */}
                                 {isActive && (
                                     <motion.div
                                         layoutId="nav-pill-bg"
@@ -161,7 +157,6 @@ export default function FloatingNav({ currentView, onNavigate }: FloatingNavProp
                                     />
                                 )}
 
-                                {/* Drag target highlight */}
                                 {isDragHighlight && !isActive && (
                                     <motion.div
                                         initial={{ opacity: 0, scale: 0.8 }}
@@ -204,4 +199,3 @@ export default function FloatingNav({ currentView, onNavigate }: FloatingNavProp
         </div>
     );
 }
-
