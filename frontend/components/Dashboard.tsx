@@ -30,53 +30,85 @@ export default function Dashboard({ playerId, currentView, onLogout, onViewChang
         fetchAllPlayers();
     }, [fetchMatches, fetchAllPlayers]);
 
-    // Scroll to current view when it changes programmatically
+    // Refs for observing intersection
+    const homeRef = useRef<HTMLDivElement>(null);
+    const statsRef = useRef<HTMLDivElement>(null);
+    const settingsRef = useRef<HTMLDivElement>(null);
+
     useEffect(() => {
-        if (scrollContainerRef.current && !isScrollingRef.current) {
-            const viewIndex = viewOrder.indexOf(currentView);
-            const scrollTarget = viewIndex * window.innerWidth;
-            scrollContainerRef.current.scrollTo({
-                left: scrollTarget,
-                behavior: 'smooth',
+        fetchMatches();
+        fetchAllPlayers();
+    }, [fetchMatches, fetchAllPlayers]);
+
+    // Scroll to current view when it changes programmatically OR when loading finishes
+    useEffect(() => {
+        if (!loading && scrollContainerRef.current && !isScrollingRef.current) {
+            // Small timeout to ensure layout is stable
+            requestAnimationFrame(() => {
+                if (scrollContainerRef.current) {
+                    const viewIndex = viewOrder.indexOf(currentView);
+                    const scrollTarget = viewIndex * window.innerWidth;
+                    scrollContainerRef.current.scrollTo({
+                        left: scrollTarget,
+                        behavior: 'auto', // Instant jump on load/refresh
+                    });
+                }
             });
         }
-    }, [currentView]);
+    }, [loading, currentView]); // Added loading dependency
 
-    // Handle scroll snap end - detect which view we've scrolled to
-    const handleScrollEnd = useCallback(() => {
-        if (!scrollContainerRef.current) return;
-
-        const scrollLeft = scrollContainerRef.current.scrollLeft;
-        const viewportWidth = window.innerWidth;
-        const newIndex = Math.round(scrollLeft / viewportWidth);
-        const clampedIndex = Math.max(0, Math.min(newIndex, viewOrder.length - 1));
-        const newView = viewOrder[clampedIndex];
-
-        if (newView !== currentView) {
-            onViewChange(newView);
-        }
-        isScrollingRef.current = false;
-    }, [currentView, onViewChange]);
-
-    // Debounced scroll handler
+    // Intersection Observer for updating the pill during swipe
     useEffect(() => {
-        const container = scrollContainerRef.current;
-        if (!container) return;
+        if (loading) return;
 
-        let scrollTimeout: NodeJS.Timeout;
+        const observer = new IntersectionObserver(
+            (entries) => {
+                // Find the entry that is most visible
+                const visibleEntry = entries.find(entry => entry.isIntersecting);
 
-        const handleScroll = () => {
-            isScrollingRef.current = true;
-            clearTimeout(scrollTimeout);
-            scrollTimeout = setTimeout(handleScrollEnd, 100);
-        };
+                if (visibleEntry) {
+                    const viewName = visibleEntry.target.getAttribute('data-view') as 'home' | 'stats' | 'settings';
+                    if (viewName && viewName !== currentView) {
+                        // We use a transition to update the state to avoid jitter
+                        // But for now, direct update is fine as long as we don't trigger a re-scroll
+                        // The onViewChange prop likely triggers a re-render which might trigger the scroll effect above
+                        // We need to make sure we don't cause a loop.
+                        // Actually, the parent (page.tsx) updates the URL and state. 
+                        // To prevent the scroll effect from firing and fighting the user's swipe, 
+                        // we set isScrollingRef to true temporarily during this update? 
+                        // No, better approach: The scroll effect checks if !isScrollingRef.current.
+                        // But this observer IS the result of scrolling (swiping).
+                        // So we are "scrolling". 
 
-        container.addEventListener('scroll', handleScroll, { passive: true });
-        return () => {
-            container.removeEventListener('scroll', handleScroll);
-            clearTimeout(scrollTimeout);
-        };
-    }, [handleScrollEnd]);
+                        // Note: IntersectionObserver fires asynchronously. 
+                        onViewChange(viewName);
+                    }
+                }
+            },
+            {
+                root: scrollContainerRef.current,
+                threshold: 0.6, // Trigger when 60% visible
+            }
+        );
+
+        if (homeRef.current) observer.observe(homeRef.current);
+        if (statsRef.current) observer.observe(statsRef.current);
+        if (settingsRef.current) observer.observe(settingsRef.current);
+
+        return () => observer.disconnect();
+    }, [loading, currentView, onViewChange]);
+
+    // Mark as manual scrolling when user touches (to prevent auto-scroll interference)
+    const handleTouchStart = () => {
+        isScrollingRef.current = true;
+    };
+
+    const handleTouchEnd = () => {
+        // Reset after a delay to allow snap to finish
+        setTimeout(() => {
+            isScrollingRef.current = false;
+        }, 500);
+    };
 
     const handleUpdate = async (matchId?: number, newStatus?: 'Present' | 'NotPresent' | 'Maybe') => {
         if (matchId !== undefined && newStatus !== undefined) {
@@ -265,6 +297,8 @@ export default function Dashboard({ playerId, currentView, onLogout, onViewChang
     return (
         <div
             ref={scrollContainerRef}
+            onTouchStart={handleTouchStart}
+            onTouchEnd={handleTouchEnd}
             style={{
                 display: 'flex',
                 width: '100vw',
@@ -280,38 +314,50 @@ export default function Dashboard({ playerId, currentView, onLogout, onViewChang
             className="scrollbar-hide"
         >
             {/* Home View */}
-            <div style={{
-                width: '100vw',
-                height: '100dvh',
-                flexShrink: 0,
-                scrollSnapAlign: 'start',
-                scrollSnapStop: 'always',
-                overflowY: 'auto',
-            }}>
+            <div
+                ref={homeRef}
+                data-view="home"
+                style={{
+                    width: '100vw',
+                    height: '100dvh',
+                    flexShrink: 0,
+                    scrollSnapAlign: 'start',
+                    scrollSnapStop: 'always',
+                    overflowY: 'auto',
+                }}
+            >
                 {HomeContent}
             </div>
 
             {/* Stats View */}
-            <div style={{
-                width: '100vw',
-                height: '100dvh',
-                flexShrink: 0,
-                scrollSnapAlign: 'start',
-                scrollSnapStop: 'always',
-                overflowY: 'auto',
-            }}>
+            <div
+                ref={statsRef}
+                data-view="stats"
+                style={{
+                    width: '100vw',
+                    height: '100dvh',
+                    flexShrink: 0,
+                    scrollSnapAlign: 'start',
+                    scrollSnapStop: 'always',
+                    overflowY: 'auto',
+                }}
+            >
                 <StatsView matches={matches} players={players} currentPlayerId={playerId} />
             </div>
 
             {/* Settings View */}
-            <div style={{
-                width: '100vw',
-                height: '100dvh',
-                flexShrink: 0,
-                scrollSnapAlign: 'start',
-                scrollSnapStop: 'always',
-                overflowY: 'auto',
-            }}>
+            <div
+                ref={settingsRef}
+                data-view="settings"
+                style={{
+                    width: '100vw',
+                    height: '100dvh',
+                    flexShrink: 0,
+                    scrollSnapAlign: 'start',
+                    scrollSnapStop: 'always',
+                    overflowY: 'auto',
+                }}
+            >
                 <SettingsView onLogout={onLogout} />
             </div>
         </div>

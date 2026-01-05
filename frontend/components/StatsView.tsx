@@ -124,12 +124,12 @@ export default function StatsView({ matches, players, currentPlayerId }: StatsVi
     })).sort((a, b) => b.stats.score - a.stats.score);
 
     const topScorer = playerStats[0];
-    const mostGhosts = playerStats.reduce((a, b) =>
+    const mostGhosts = playerStats.length > 0 ? playerStats.reduce((a, b) =>
         a.stats.ghostCount > b.stats.ghostCount ? a : b
-    );
-    const mostMaybe = playerStats.reduce((a, b) =>
+    ) : null;
+    const mostMaybe = playerStats.length > 0 ? playerStats.reduce((a, b) =>
         a.stats.maybeCount > b.stats.maybeCount ? a : b
-    );
+    ) : null;
 
     return (
         <div className="container">
