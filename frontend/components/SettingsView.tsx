@@ -216,7 +216,7 @@ export default function SettingsView({ onLogout }: SettingsViewProps) {
                         onUpdate={checkForUpdates}
                         isChecking={isChecking}
                     />
-                    <Link href="/version/" style={{ textDecoration: 'none', color: 'inherit' }}>
+                    <Link href="/version/?from=settings" style={{ textDecoration: 'none', color: 'inherit' }}>
                         <VersionInfoRow
                             icon={<RefreshCw size={18} />}
                             iconBg="rgba(255, 255, 255, 0.08)"

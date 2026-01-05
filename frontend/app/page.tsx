@@ -2,6 +2,7 @@
 
 import { useEffect, useState, useCallback, useRef } from 'react';
 import { AnimatePresence, motion, PanInfo } from 'framer-motion';
+import { useSearchParams } from 'next/navigation';
 import PlayerSelect from '@/components/PlayerSelect';
 import Dashboard from '@/components/Dashboard';
 import FloatingNav from '@/components/FloatingNav';
@@ -17,14 +18,22 @@ export default function Home() {
     const [slideDirection, setSlideDirection] = useState<'left' | 'right'>('left');
     const [isDragging, setIsDragging] = useState(false);
     const previousView = useRef<View>(currentView);
+    const searchParams = useSearchParams();
 
     useEffect(() => {
         const stored = localStorage.getItem('selectedPlayerId');
         if (stored) {
             setSelectedPlayerId(parseInt(stored, 10));
         }
+        
+        // Check for view parameter in URL to handle navigation from version page
+        const viewParam = searchParams.get('view');
+        if (viewParam && views.includes(viewParam as View)) {
+            setCurrentView(viewParam as View);
+        }
+        
         setLoading(false);
-    }, []);
+    }, [searchParams]);
 
     const handlePlayerSelect = (id: number) => {
         localStorage.setItem('selectedPlayerId', id.toString());

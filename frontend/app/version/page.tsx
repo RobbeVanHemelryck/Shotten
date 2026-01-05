@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import { motion } from 'framer-motion';
 import { ArrowLeft, GitCommit, Clock, Tag } from 'lucide-react';
 import Link from 'next/link';
+import { useSearchParams } from 'next/navigation';
 
 interface VersionInfo {
   version: string;
@@ -14,6 +15,13 @@ interface VersionInfo {
 export default function VersionPage() {
   const [versionInfo, setVersionInfo] = useState<VersionInfo | null>(null);
   const [loading, setLoading] = useState(true);
+  const searchParams = useSearchParams();
+  const fromParam = searchParams.get('from');
+  
+  // Determine the back URL based on the 'from' parameter
+  // When coming from settings, we need to go back to the main app
+  // The main app handles internal navigation to show the settings view
+  const backUrl = fromParam === 'settings' ? '/?view=settings' : '/';
 
   useEffect(() => {
     fetch('/version.json')
@@ -44,7 +52,7 @@ export default function VersionPage() {
         transition={{ duration: 0.4 }}
       >
         <Link
-          href="/"
+          href={backUrl}
           style={{
             display: 'flex',
             alignItems: 'center',
