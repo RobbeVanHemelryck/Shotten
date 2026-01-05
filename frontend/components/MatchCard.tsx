@@ -11,7 +11,7 @@ interface MatchCardProps {
     match: Match;
     currentPlayerId: number;
     allPlayers: Player[];
-    onUpdate: () => void;
+    onUpdate: (matchId: number, newStatus: 'Present' | 'NotPresent' | 'Maybe') => void;
     variant: 'hero' | 'compact';
 }
 
@@ -84,7 +84,7 @@ export default function MatchCard({
                     setShowConfetti(true);
                     setTimeout(() => setShowConfetti(false), 1500);
                 }
-                onUpdate();
+                onUpdate(match.id, status);
             });
         } catch {
             // Error handled in hook
@@ -371,7 +371,6 @@ export default function MatchCard({
 
     return (
         <motion.div
-            whileTap={{ scale: 0.98 }}
             style={{
                 background: 'rgba(255, 255, 255, 0.06)',
                 backdropFilter: 'blur(40px)',

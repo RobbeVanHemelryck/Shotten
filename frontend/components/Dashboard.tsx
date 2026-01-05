@@ -43,7 +43,7 @@ const pageTransition = {
 };
 
 export default function Dashboard({ playerId, currentView, onLogout }: DashboardProps) {
-    const { matches, loading, error, fetchMatches } = useMatches(playerId);
+    const { matches, loading, error, fetchMatches, setMatches } = useMatches(playerId);
     const { players, fetchAllPlayers } = useAllPlayers();
     const upcomingRef = useRef<HTMLElement>(null);
 
@@ -52,8 +52,32 @@ export default function Dashboard({ playerId, currentView, onLogout }: Dashboard
         fetchAllPlayers();
     }, [fetchMatches, fetchAllPlayers]);
 
-    const handleUpdate = async () => {
-        await fetchMatches();
+    const handleUpdate = async (matchId?: number, newStatus?: 'Present' | 'NotPresent' | 'Maybe') => {
+        // If specific matchId and status are provided, do a local state update
+        // This avoids fetching all matches and provides instant UI feedback
+        if (matchId !== undefined && newStatus !== undefined) {
+            setMatches(prevMatches => 
+                prevMatches.map(match => {
+                    if (match.id === matchId) {
+                        // Update the attendance status for the current player
+                        const updatedAttendances = match.attendances ? [...match.attendances] : [];
+                        const existingIndex = updatedAttendances.findIndex(att => att.playerId === playerId);
+                        
+                        if (existingIndex >= 0) {
+                            updatedAttendances[existingIndex] = { ...updatedAttendances[existingIndex], status: newStatus };
+                        } else {
+                            updatedAttendances.push({ playerId, status: newStatus });
+                        }
+                        
+                        return { ...match, attendances: updatedAttendances };
+                    }
+                    return match;
+                })
+            );
+        } else {
+            // Fallback: fetch all matches if no specific update info
+            await fetchMatches();
+        }
     };
 
     // Split matches
