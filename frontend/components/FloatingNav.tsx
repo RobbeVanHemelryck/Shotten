@@ -1,6 +1,7 @@
 'use client';
 
-import { motion } from 'framer-motion';
+import { useState, useCallback } from 'react';
+import { motion, PanInfo } from 'framer-motion';
 import { Home, BarChart2, Settings } from 'lucide-react';
 
 type View = 'home' | 'stats' | 'settings';
@@ -17,6 +18,46 @@ const navItems: { id: View; icon: React.ReactNode; label: string }[] = [
 ];
 
 export default function FloatingNav({ currentView, onNavigate }: FloatingNavProps) {
+    const [dragTarget, setDragTarget] = useState<View | null>(null);
+    const [isDragging, setIsDragging] = useState(false);
+
+    // Calculate which nav item the drag is currently over
+    const calculateDragTarget = useCallback((x: number): View | null => {
+        const currentIndex = navItems.findIndex(item => item.id === currentView);
+        const itemWidth = 58; // 52px button + 6px gap
+        const threshold = itemWidth / 2;
+
+        if (x < -threshold && currentIndex < navItems.length - 1) {
+            return navItems[currentIndex + 1].id;
+        } else if (x > threshold && currentIndex > 0) {
+            return navItems[currentIndex - 1].id;
+        }
+        return null;
+    }, [currentView]);
+
+    const handleDrag = useCallback((_: MouseEvent | TouchEvent | PointerEvent, info: PanInfo) => {
+        const target = calculateDragTarget(info.offset.x);
+        setDragTarget(target);
+    }, [calculateDragTarget]);
+
+    const handleDragEnd = useCallback((_: MouseEvent | TouchEvent | PointerEvent, info: PanInfo) => {
+        setIsDragging(false);
+        const currentIndex = navItems.findIndex(item => item.id === currentView);
+        const itemWidth = 58;
+        const threshold = 30;
+        const velocity = info.velocity.x;
+        const offset = info.offset.x;
+
+        // Navigate based on drag direction
+        if ((velocity < -300 || offset < -threshold) && currentIndex < navItems.length - 1) {
+            onNavigate(navItems[currentIndex + 1].id);
+        } else if ((velocity > 300 || offset > threshold) && currentIndex > 0) {
+            onNavigate(navItems[currentIndex - 1].id);
+        }
+
+        setDragTarget(null);
+    }, [currentView, onNavigate]);
+
     return (
         <div
             style={{
@@ -64,12 +105,19 @@ export default function FloatingNav({ currentView, onNavigate }: FloatingNavProp
                 >
                     {navItems.map((item) => {
                         const isActive = currentView === item.id;
+                        const isDragHighlight = dragTarget === item.id;
 
                         return (
                             <motion.button
                                 key={item.id}
-                                onClick={() => onNavigate(item.id)}
-                                whileTap={{ scale: 0.85 }}
+                                onClick={() => !isDragging && onNavigate(item.id)}
+                                whileTap={{ scale: isDragging ? 1 : 0.85 }}
+                                drag={isActive ? "x" : false}
+                                dragConstraints={{ left: 0, right: 0 }}
+                                dragElastic={0.5}
+                                onDragStart={() => setIsDragging(true)}
+                                onDrag={isActive ? handleDrag : undefined}
+                                onDragEnd={isActive ? handleDragEnd : undefined}
                                 aria-label={item.label}
                                 style={{
                                     position: 'relative',
@@ -81,8 +129,9 @@ export default function FloatingNav({ currentView, onNavigate }: FloatingNavProp
                                     border: 'none',
                                     borderRadius: 9999,
                                     background: 'transparent',
-                                    cursor: 'pointer',
-                                    zIndex: 1,
+                                    cursor: isActive ? 'grab' : 'pointer',
+                                    zIndex: isActive ? 2 : 1,
+                                    touchAction: 'none',
                                 }}
                             >
                                 {/* Animated background pill with layoutId */}
@@ -113,10 +162,26 @@ export default function FloatingNav({ currentView, onNavigate }: FloatingNavProp
                                     />
                                 )}
 
+                                {/* Drag target highlight */}
+                                {isDragHighlight && !isActive && (
+                                    <motion.div
+                                        initial={{ opacity: 0, scale: 0.8 }}
+                                        animate={{ opacity: 1, scale: 1 }}
+                                        exit={{ opacity: 0, scale: 0.8 }}
+                                        style={{
+                                            position: 'absolute',
+                                            inset: 2,
+                                            borderRadius: 9999,
+                                            border: '2px solid rgba(255, 255, 255, 0.3)',
+                                            background: 'rgba(255, 255, 255, 0.05)',
+                                        }}
+                                    />
+                                )}
+
                                 <motion.div
                                     animate={{
-                                        scale: isActive ? 1.05 : 0.9,
-                                        color: isActive ? '#ffffff' : 'rgba(255, 255, 255, 0.35)',
+                                        scale: isActive ? 1.05 : isDragHighlight ? 1.1 : 0.9,
+                                        color: isActive ? '#ffffff' : isDragHighlight ? 'rgba(255, 255, 255, 0.7)' : 'rgba(255, 255, 255, 0.35)',
                                     }}
                                     transition={{
                                         type: 'spring',
@@ -140,3 +205,4 @@ export default function FloatingNav({ currentView, onNavigate }: FloatingNavProp
         </div>
     );
 }
+

@@ -1,17 +1,22 @@
 'use client';
 
-import { useEffect, useState } from 'react';
-import { AnimatePresence, motion } from 'framer-motion';
+import { useEffect, useState, useCallback, useRef } from 'react';
+import { AnimatePresence, motion, PanInfo } from 'framer-motion';
 import PlayerSelect from '@/components/PlayerSelect';
 import Dashboard from '@/components/Dashboard';
 import FloatingNav from '@/components/FloatingNav';
 
 type View = 'home' | 'stats' | 'settings';
 
+const views: View[] = ['home', 'stats', 'settings'];
+
 export default function Home() {
     const [selectedPlayerId, setSelectedPlayerId] = useState<number | null>(null);
     const [loading, setLoading] = useState(true);
     const [currentView, setCurrentView] = useState<View>('home');
+    const [slideDirection, setSlideDirection] = useState<'left' | 'right'>('left');
+    const [isDragging, setIsDragging] = useState(false);
+    const previousView = useRef<View>(currentView);
 
     useEffect(() => {
         const stored = localStorage.getItem('selectedPlayerId');
@@ -32,11 +37,45 @@ export default function Home() {
         setCurrentView('home');
     };
 
-    const handleNavChange = (view: View) => {
+    const handleNavChange = useCallback((view: View, direction?: 'left' | 'right') => {
+        const currentIndex = views.indexOf(currentView);
+        const newIndex = views.indexOf(view);
+
+        // Determine direction based on index if not provided
+        const actualDirection = direction ?? (newIndex > currentIndex ? 'left' : 'right');
+
+        previousView.current = currentView;
+        setSlideDirection(actualDirection);
         setCurrentView(view);
+
         // Scroll to top on view change
         window.scrollTo({ top: 0, behavior: 'smooth' });
-    };
+    }, [currentView]);
+
+    // Navigate to adjacent view based on direction
+    const navigateByDirection = useCallback((direction: 'left' | 'right') => {
+        const currentIndex = views.indexOf(currentView);
+        if (direction === 'left' && currentIndex < views.length - 1) {
+            handleNavChange(views[currentIndex + 1], 'left');
+        } else if (direction === 'right' && currentIndex > 0) {
+            handleNavChange(views[currentIndex - 1], 'right');
+        }
+    }, [currentView, handleNavChange]);
+
+    // Handle swipe end
+    const handleDragEnd = useCallback((_: MouseEvent | TouchEvent | PointerEvent, info: PanInfo) => {
+        setIsDragging(false);
+        const threshold = 50;
+        const velocity = info.velocity.x;
+        const offset = info.offset.x;
+
+        // Use velocity for quick swipes, offset for slow drags
+        if (velocity < -500 || offset < -threshold) {
+            navigateByDirection('left');
+        } else if (velocity > 500 || offset > threshold) {
+            navigateByDirection('right');
+        }
+    }, [navigateByDirection]);
 
     // Scroll to top on initial load
     useEffect(() => {
@@ -52,9 +91,25 @@ export default function Home() {
         );
     }
 
+    // Animation variants for horizontal slide
+    const slideVariants = {
+        enter: (direction: 'left' | 'right') => ({
+            x: direction === 'left' ? '-30%' : '30%',
+            opacity: 0,
+        }),
+        center: {
+            x: 0,
+            opacity: 1,
+        },
+        exit: (direction: 'left' | 'right') => ({
+            x: direction === 'left' ? '30%' : '-30%',
+            opacity: 0,
+        }),
+    };
+
     return (
-        <main>
-            <AnimatePresence mode="wait">
+        <main style={{ overflow: 'hidden' }}>
+            <AnimatePresence mode="wait" initial={false}>
                 {!selectedPlayerId ? (
                     <motion.div
                         key="player-select"
@@ -67,11 +122,25 @@ export default function Home() {
                     </motion.div>
                 ) : (
                     <motion.div
-                        key="dashboard"
-                        initial={{ opacity: 0, filter: 'blur(20px)' }}
-                        animate={{ opacity: 1, filter: 'blur(0px)' }}
-                        exit={{ opacity: 0 }}
-                        transition={{ duration: 0.5 }}
+                        key={currentView}
+                        custom={slideDirection}
+                        variants={slideVariants}
+                        initial="enter"
+                        animate="center"
+                        exit="exit"
+                        transition={{
+                            x: { type: 'spring', stiffness: 300, damping: 30 },
+                            opacity: { duration: 0.2 },
+                        }}
+                        drag="x"
+                        dragConstraints={{ left: 0, right: 0 }}
+                        dragElastic={0.15}
+                        onDragStart={() => setIsDragging(true)}
+                        onDragEnd={handleDragEnd}
+                        style={{
+                            touchAction: 'pan-y pinch-zoom',
+                            cursor: isDragging ? 'grabbing' : undefined,
+                        }}
                     >
                         <Dashboard
                             playerId={selectedPlayerId}
@@ -86,9 +155,11 @@ export default function Home() {
             {selectedPlayerId && (
                 <FloatingNav
                     currentView={currentView}
-                    onNavigate={handleNavChange}
+                    onNavigate={(view) => handleNavChange(view)}
                 />
             )}
         </main>
     );
 }
+
+

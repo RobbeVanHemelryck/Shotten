@@ -2,8 +2,11 @@
 
 import { useState, useEffect } from 'react';
 import { motion } from 'framer-motion';
-import { LogOut, Database, Wifi, WifiOff, Settings, Bell, Smartphone, Info, ChevronRight } from 'lucide-react';
+import { LogOut, Database, Wifi, WifiOff, Settings, Bell, Smartphone, Info, ChevronRight, RefreshCw } from 'lucide-react';
 import { getUseMockData, setUseMockData } from '@/lib/useData';
+import { useVersionChecker } from './VersionChecker';
+import VersionChecker from './VersionChecker';
+import Link from 'next/link';
 
 interface SettingsViewProps {
     onLogout: () => void;
@@ -14,20 +17,18 @@ export default function SettingsView({ onLogout }: SettingsViewProps) {
     const [isLocalhost, setIsLocalhost] = useState(false);
     const [notificationsEnabled, setNotificationsEnabled] = useState(false);
     const [hapticFeedback, setHapticFeedback] = useState(true);
+    const { hasUpdate, checkForUpdates, isChecking } = useVersionChecker();
 
     useEffect(() => {
         setUseMock(getUseMockData());
-        // Check if running on localhost
         setIsLocalhost(
             typeof window !== 'undefined' &&
             (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1')
         );
-        // Load notification preference
         const notifPref = localStorage.getItem('notificationsEnabled');
         setNotificationsEnabled(notifPref === 'true');
-        // Load haptic preference
         const hapticPref = localStorage.getItem('hapticFeedback');
-        setHapticFeedback(hapticPref !== 'false'); // default true
+        setHapticFeedback(hapticPref !== 'false');
     }, []);
 
     const handleToggleMock = () => {
@@ -67,32 +68,35 @@ export default function SettingsView({ onLogout }: SettingsViewProps) {
                 transition={{ duration: 0.4 }}
             >
                 {/* Header */}
-                <div style={{ marginBottom: 24 }}>
-                    <div style={{
-                        display: 'flex',
-                        alignItems: 'center',
-                        gap: 8,
-                        marginBottom: 8,
-                    }}>
-                        <Settings size={16} style={{ color: '#0a84ff' }} />
-                        <span style={{
-                            fontSize: '0.75rem',
-                            fontWeight: 600,
-                            color: '#0a84ff',
-                            textTransform: 'uppercase',
-                            letterSpacing: '0.05em',
+                <div style={{ marginBottom: 24, display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
+                    <div>
+                        <div style={{
+                            display: 'flex',
+                            alignItems: 'center',
+                            gap: 8,
+                            marginBottom: 8,
                         }}>
-                            Preferences
-                        </span>
+                            <Settings size={16} style={{ color: '#0a84ff' }} />
+                            <span style={{
+                                fontSize: '0.75rem',
+                                fontWeight: 600,
+                                color: '#0a84ff',
+                                textTransform: 'uppercase',
+                                letterSpacing: '0.05em',
+                            }}>
+                                Preferences
+                            </span>
+                        </div>
+                        <h1 style={{
+                            fontSize: '1.75rem',
+                            fontWeight: 700,
+                            color: 'white',
+                            margin: 0,
+                        }}>
+                            Settings
+                        </h1>
                     </div>
-                    <h1 style={{
-                        fontSize: '1.75rem',
-                        fontWeight: 700,
-                        color: 'white',
-                        margin: 0,
-                    }}>
-                        Settings
-                    </h1>
+                    <VersionChecker />
                 </div>
 
                 {/* Notifications & Feedback */}
@@ -203,13 +207,25 @@ export default function SettingsView({ onLogout }: SettingsViewProps) {
                         marginBottom: 16,
                     }}
                 >
-                    <SettingRow
+                    <VersionRow
                         icon={<Info size={20} />}
                         iconBg="rgba(10, 132, 255, 0.15)"
                         iconColor="#0a84ff"
                         title="About Shotten"
-                        subtitle="Version 2.0"
+                        hasUpdate={hasUpdate}
+                        onUpdate={checkForUpdates}
+                        isChecking={isChecking}
                     />
+                    <Link href="/version/" style={{ textDecoration: 'none', color: 'inherit' }}>
+                        <VersionInfoRow
+                            icon={<RefreshCw size={18} />}
+                            iconBg="rgba(255, 255, 255, 0.08)"
+                            iconColor="rgba(255,255,255,0.4)"
+                            label="Version Details"
+                            value="View build info"
+                            hasChevron
+                        />
+                    </Link>
                 </motion.div>
 
                 {/* Account Section */}
@@ -337,6 +353,112 @@ function SettingRow({
             )}
 
             {chevron && (
+                <ChevronRight size={18} style={{ color: 'rgba(255,255,255,0.3)' }} />
+            )}
+        </motion.div>
+    );
+}
+
+function VersionRow({
+    icon, iconBg, iconColor, title, hasUpdate, onUpdate, isChecking
+}: {
+    icon: React.ReactNode;
+    iconBg: string;
+    iconColor: string;
+    title: string;
+    hasUpdate: boolean;
+    onUpdate: () => void;
+    isChecking: boolean;
+}) {
+    return (
+        <div style={{
+            padding: 16,
+            display: 'flex',
+            alignItems: 'center',
+            gap: 12,
+        }}>
+            <div style={{
+                width: 40,
+                height: 40,
+                borderRadius: 10,
+                background: iconBg,
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                color: iconColor,
+                flexShrink: 0,
+            }}>
+                {icon}
+            </div>
+            <div style={{ flex: 1 }}>
+                <div style={{ fontWeight: 600, fontSize: '1rem', color: 'white' }}>{title}</div>
+                <div style={{ fontSize: '0.8rem', color: 'rgba(255,255,255,0.5)' }}>
+                    {hasUpdate ? 'New version available' : 'Up to date'}
+                </div>
+            </div>
+            {hasUpdate && (
+                <motion.button
+                    onClick={onUpdate}
+                    disabled={isChecking}
+                    whileTap={{ scale: 0.95 }}
+                    style={{
+                        padding: '8px 16px',
+                        fontSize: '0.8rem',
+                        fontWeight: 600,
+                        color: '#000',
+                        background: '#30d158',
+                        border: 'none',
+                        borderRadius: 8,
+                        cursor: isChecking ? 'wait' : 'pointer',
+                        opacity: isChecking ? 0.7 : 1,
+                    }}
+                >
+                    {isChecking ? 'Updating...' : 'Update'}
+                </motion.button>
+            )}
+        </div>
+    );
+}
+
+function VersionInfoRow({
+    icon, iconBg, iconColor, label, value, hasChevron
+}: {
+    icon: React.ReactNode;
+    iconBg: string;
+    iconColor: string;
+    label: string;
+    value: string;
+    hasChevron?: boolean;
+}) {
+    return (
+        <motion.div
+            style={{
+                padding: '12px 16px',
+                display: 'flex',
+                alignItems: 'center',
+                gap: 12,
+                borderTop: '0.5px solid rgba(255, 255, 255, 0.06)',
+                cursor: 'pointer',
+            }}
+        >
+            <div style={{
+                width: 32,
+                height: 32,
+                borderRadius: 8,
+                background: iconBg,
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                color: iconColor,
+                flexShrink: 0,
+            }}>
+                {icon}
+            </div>
+            <div style={{ flex: 1 }}>
+                <div style={{ fontSize: '0.75rem', color: 'rgba(255,255,255,0.4)' }}>{label}</div>
+                <div style={{ fontSize: '0.85rem', color: 'rgba(255,255,255,0.6)' }}>{value}</div>
+            </div>
+            {hasChevron && (
                 <ChevronRight size={18} style={{ color: 'rgba(255,255,255,0.3)' }} />
             )}
         </motion.div>
