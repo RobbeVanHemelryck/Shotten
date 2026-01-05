@@ -113,9 +113,9 @@ export default function Home() {
             scale: 1,
         },
         exit: (direction: 'left' | 'right') => ({
-            x: direction === 'left' ? '-25%' : '25%',
+            x: direction === 'left' ? '-100%' : '100%',
             opacity: 0,
-            scale: 0.95,
+            scale: 1,
         }),
     };
 
