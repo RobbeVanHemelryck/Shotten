@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useState, useCallback, Suspense } from 'react';
-import { AnimatePresence, motion, PanInfo } from 'framer-motion';
+import { AnimatePresence, motion } from 'framer-motion';
 import { useSearchParams, useRouter, usePathname } from 'next/navigation';
 import PlayerSelect from '@/components/PlayerSelect';
 import Dashboard from '@/components/Dashboard';
@@ -15,7 +15,6 @@ function HomeContent() {
     const [selectedPlayerId, setSelectedPlayerId] = useState<number | null>(null);
     const [loading, setLoading] = useState(true);
     const [currentView, setCurrentView] = useState<View>('home');
-    const [isDragging, setIsDragging] = useState(false);
     const searchParams = useSearchParams();
     const router = useRouter();
     const pathname = usePathname();
@@ -27,7 +26,6 @@ function HomeContent() {
         }
 
         // Check for view parameter in URL to handle navigation from version page
-        // Use optional chaining to handle potential undefined searchParams during SSR
         const viewParam = searchParams?.get('view');
         if (viewParam && views.includes(viewParam as View)) {
             setCurrentView(viewParam as View);
@@ -68,31 +66,6 @@ function HomeContent() {
         window.scrollTo({ top: 0, behavior: 'smooth' });
     }, [searchParams, router, pathname]);
 
-    // Navigate to adjacent view based on direction
-    const navigateByDirection = useCallback((direction: 'left' | 'right') => {
-        const currentIndex = views.indexOf(currentView);
-        if (direction === 'left' && currentIndex < views.length - 1) {
-            handleNavChange(views[currentIndex + 1]);
-        } else if (direction === 'right' && currentIndex > 0) {
-            handleNavChange(views[currentIndex - 1]);
-        }
-    }, [currentView, handleNavChange]);
-
-    // Handle swipe end
-    const handleDragEnd = useCallback((_: MouseEvent | TouchEvent | PointerEvent, info: PanInfo) => {
-        setIsDragging(false);
-        const threshold = 50;
-        const velocity = info.velocity.x;
-        const offset = info.offset.x;
-
-        // Use velocity for quick swipes, offset for slow drags
-        if (velocity < -500 || offset < -threshold) {
-            navigateByDirection('left');
-        } else if (velocity > 500 || offset > threshold) {
-            navigateByDirection('right');
-        }
-    }, [navigateByDirection]);
-
     // Scroll to top on initial load
     useEffect(() => {
         window.scrollTo({ top: 0 });
@@ -106,8 +79,6 @@ function HomeContent() {
             </div>
         );
     }
-
-
 
     return (
         <main style={{ overflow: 'hidden' }}>
@@ -123,24 +94,12 @@ function HomeContent() {
                         <PlayerSelect onSelect={handlePlayerSelect} />
                     </motion.div>
                 ) : (
-                    <motion.div
-                        drag="x"
-                        dragConstraints={{ left: 0, right: 0 }}
-                        dragElastic={0.15}
-                        onDragStart={() => setIsDragging(true)}
-                        onDragEnd={handleDragEnd}
-                        style={{
-                            touchAction: 'pan-y pinch-zoom',
-                            cursor: isDragging ? 'grabbing' : undefined,
-                            width: '100%',
-                        }}
-                    >
-                        <Dashboard
-                            playerId={selectedPlayerId}
-                            currentView={currentView}
-                            onLogout={handleLogout}
-                        />
-                    </motion.div>
+                    <Dashboard
+                        playerId={selectedPlayerId}
+                        currentView={currentView}
+                        onLogout={handleLogout}
+                        onViewChange={handleNavChange}
+                    />
                 )}
             </AnimatePresence>
 
@@ -166,5 +125,3 @@ export default function Home() {
         </Suspense>
     );
 }
-
-

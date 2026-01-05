@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useCallback } from 'react';
 import { motion } from 'framer-motion';
 import { Calendar } from 'lucide-react';
 import { useMatches, useAllPlayers } from '@/lib/useData';
@@ -12,20 +12,71 @@ interface DashboardProps {
     playerId: number;
     currentView: 'home' | 'stats' | 'settings';
     onLogout: () => void;
+    onViewChange: (view: 'home' | 'stats' | 'settings') => void;
 }
 
 // View order for determining slide position
 const viewOrder = ['home', 'stats', 'settings'] as const;
 
-export default function Dashboard({ playerId, currentView, onLogout }: DashboardProps) {
+export default function Dashboard({ playerId, currentView, onLogout, onViewChange }: DashboardProps) {
     const { matches, loading, error, fetchMatches, setMatches } = useMatches(playerId);
     const { players, fetchAllPlayers } = useAllPlayers();
     const upcomingRef = useRef<HTMLElement>(null);
+    const scrollContainerRef = useRef<HTMLDivElement>(null);
+    const isScrollingRef = useRef(false);
 
     useEffect(() => {
         fetchMatches();
         fetchAllPlayers();
     }, [fetchMatches, fetchAllPlayers]);
+
+    // Scroll to current view when it changes programmatically
+    useEffect(() => {
+        if (scrollContainerRef.current && !isScrollingRef.current) {
+            const viewIndex = viewOrder.indexOf(currentView);
+            const scrollTarget = viewIndex * window.innerWidth;
+            scrollContainerRef.current.scrollTo({
+                left: scrollTarget,
+                behavior: 'smooth',
+            });
+        }
+    }, [currentView]);
+
+    // Handle scroll snap end - detect which view we've scrolled to
+    const handleScrollEnd = useCallback(() => {
+        if (!scrollContainerRef.current) return;
+
+        const scrollLeft = scrollContainerRef.current.scrollLeft;
+        const viewportWidth = window.innerWidth;
+        const newIndex = Math.round(scrollLeft / viewportWidth);
+        const clampedIndex = Math.max(0, Math.min(newIndex, viewOrder.length - 1));
+        const newView = viewOrder[clampedIndex];
+
+        if (newView !== currentView) {
+            onViewChange(newView);
+        }
+        isScrollingRef.current = false;
+    }, [currentView, onViewChange]);
+
+    // Debounced scroll handler
+    useEffect(() => {
+        const container = scrollContainerRef.current;
+        if (!container) return;
+
+        let scrollTimeout: NodeJS.Timeout;
+
+        const handleScroll = () => {
+            isScrollingRef.current = true;
+            clearTimeout(scrollTimeout);
+            scrollTimeout = setTimeout(handleScrollEnd, 100);
+        };
+
+        container.addEventListener('scroll', handleScroll, { passive: true });
+        return () => {
+            container.removeEventListener('scroll', handleScroll);
+            clearTimeout(scrollTimeout);
+        };
+    }, [handleScrollEnd]);
 
     const handleUpdate = async (matchId?: number, newStatus?: 'Present' | 'NotPresent' | 'Maybe') => {
         if (matchId !== undefined && newStatus !== undefined) {
@@ -61,9 +112,6 @@ export default function Dashboard({ playerId, currentView, onLogout }: Dashboard
     const pastMatches = remainingMatches
         .filter(m => new Date(m.date) <= threshold)
         .sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
-
-    // Calculate the horizontal offset based on current view
-    const viewIndex = viewOrder.indexOf(currentView);
 
     // Loading state
     if (loading) {
@@ -108,7 +156,7 @@ export default function Dashboard({ playerId, currentView, onLogout }: Dashboard
         );
     }
 
-    // Home content component (extracted to avoid inline complexity)
+    // Home content component
     const HomeContent = (
         <div className="container">
             {/* Header */}
@@ -215,52 +263,58 @@ export default function Dashboard({ playerId, currentView, onLogout }: Dashboard
     );
 
     return (
-        <div style={{
-            width: '100vw',
-            overflow: 'hidden',
-            minHeight: '100dvh',
-        }}>
-            {/* Horizontal sliding container - all views pre-rendered */}
-            <motion.div
-                animate={{ x: `${viewIndex * -100}vw` }}
-                transition={{
-                    type: 'spring',
-                    stiffness: 400,
-                    damping: 40,
-                    mass: 0.8,
-                }}
-                style={{
-                    display: 'flex',
-                    width: '300vw', // 3 views side by side, each 100vw
-                    willChange: 'transform',
-                }}
-            >
-                {/* Home View */}
-                <div style={{
-                    width: '100vw',
-                    flexShrink: 0,
-                }}>
-                    {HomeContent}
-                </div>
+        <div
+            ref={scrollContainerRef}
+            style={{
+                display: 'flex',
+                width: '100vw',
+                height: '100dvh',
+                overflowX: 'auto',
+                overflowY: 'hidden',
+                scrollSnapType: 'x mandatory',
+                scrollBehavior: 'smooth',
+                WebkitOverflowScrolling: 'touch',
+                // Hide scrollbar
+                scrollbarWidth: 'none',
+                msOverflowStyle: 'none',
+            }}
+            className="scrollbar-hide"
+        >
+            {/* Home View */}
+            <div style={{
+                width: '100vw',
+                height: '100dvh',
+                flexShrink: 0,
+                scrollSnapAlign: 'start',
+                scrollSnapStop: 'always',
+                overflowY: 'auto',
+            }}>
+                {HomeContent}
+            </div>
 
-                {/* Stats View */}
-                <div style={{
-                    width: '100vw',
-                    flexShrink: 0,
-                }}>
-                    <StatsView matches={matches} players={players} currentPlayerId={playerId} />
-                </div>
+            {/* Stats View */}
+            <div style={{
+                width: '100vw',
+                height: '100dvh',
+                flexShrink: 0,
+                scrollSnapAlign: 'start',
+                scrollSnapStop: 'always',
+                overflowY: 'auto',
+            }}>
+                <StatsView matches={matches} players={players} currentPlayerId={playerId} />
+            </div>
 
-                {/* Settings View */}
-                <div style={{
-                    width: '100vw',
-                    flexShrink: 0,
-                }}>
-                    <SettingsView onLogout={onLogout} />
-                </div>
-            </motion.div>
+            {/* Settings View */}
+            <div style={{
+                width: '100vw',
+                height: '100dvh',
+                flexShrink: 0,
+                scrollSnapAlign: 'start',
+                scrollSnapStop: 'always',
+                overflowY: 'auto',
+            }}>
+                <SettingsView onLogout={onLogout} />
+            </div>
         </div>
     );
 }
-
-
