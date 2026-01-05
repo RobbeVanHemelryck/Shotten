@@ -272,7 +272,6 @@ export default function Dashboard({ playerId, currentView, onLogout, onViewChang
                 overflowX: 'auto',
                 overflowY: 'hidden',
                 scrollSnapType: 'x mandatory',
-                scrollBehavior: 'smooth',
                 WebkitOverflowScrolling: 'touch',
                 // Hide scrollbar
                 scrollbarWidth: 'none',
