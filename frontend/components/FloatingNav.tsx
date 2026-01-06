@@ -2,9 +2,9 @@
 
 import { useState, useCallback } from 'react';
 import { motion, PanInfo } from 'framer-motion';
-import { Home, BarChart2, Settings } from 'lucide-react';
+import { Home, BarChart2, Settings, Trophy } from 'lucide-react';
 
-type View = 'home' | 'stats' | 'settings';
+type View = 'home' | 'stats' | 'league' | 'settings';
 
 interface FloatingNavProps {
     currentView: View;
@@ -14,6 +14,7 @@ interface FloatingNavProps {
 const navItems: { id: View; icon: React.ReactNode; label: string }[] = [
     { id: 'home', icon: <Home size={22} />, label: 'Home' },
     { id: 'stats', icon: <BarChart2 size={22} />, label: 'Stats' },
+    { id: 'league', icon: <Trophy size={22} />, label: 'League' },
     { id: 'settings', icon: <Settings size={22} />, label: 'Settings' },
 ];
 

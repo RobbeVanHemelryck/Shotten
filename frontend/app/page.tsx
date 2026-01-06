@@ -7,9 +7,9 @@ import PlayerSelect from '@/components/PlayerSelect';
 import Dashboard from '@/components/Dashboard';
 import FloatingNav from '@/components/FloatingNav';
 
-type View = 'home' | 'stats' | 'settings';
+type View = 'home' | 'stats' | 'league' | 'settings';
 
-const views: View[] = ['home', 'stats', 'settings'];
+const views: View[] = ['home', 'stats', 'league', 'settings'];
 
 function HomeContent() {
     const [selectedPlayerId, setSelectedPlayerId] = useState<number | null>(null);

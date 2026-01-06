@@ -32,6 +32,84 @@ export const setUseMockData = (value: boolean): void => {
 // Backend URL (when not using mock)
 const BASE_URL = 'https://shotten-be.taltiko.com';
 
+// Scraper API URL (LZV Cup data)
+const SCRAPER_API = 'https://shottenscraper.trisbom.com';
+
+// =============================================================================
+// SCRAPER API TYPES
+// =============================================================================
+
+export interface ScraperTeam {
+    externalId: number;
+    name: string;
+    leagueId?: number;
+    leagueName?: string;
+    rank?: number;
+    points?: number;
+    matchesPlayed?: number;
+    wins?: number;
+    draws?: number;
+    losses?: number;
+    goalsFor?: number;
+    goalsAgainst?: number;
+    goalDifference?: number;
+    pointsPerMatch?: number;
+    form?: string[];
+    colors?: string;
+    manager?: string;
+    description?: string;
+    imageBase64?: string;
+}
+
+export interface ScraperPlayer {
+    externalId: number;
+    teamId: number;
+    name: string;
+    number?: number;
+    gamesPlayed: number;
+    goals: number;
+    assists: number;
+    fairplayRank?: number;
+}
+
+// =============================================================================
+// SCRAPER API FUNCTIONS
+// =============================================================================
+
+export async function fetchAllScraperTeams(): Promise<ScraperTeam[]> {
+    const res = await fetch(`${SCRAPER_API}/api/stats`);
+    if (!res.ok) throw new Error('Failed to fetch scraper stats');
+    return res.json();
+}
+
+export async function fetchScraperTeamById(externalId: number): Promise<ScraperTeam | null> {
+    const res = await fetch(`${SCRAPER_API}/api/team/${externalId}`);
+    if (!res.ok) return null;
+    return res.json();
+}
+
+export async function fetchAllScraperPlayers(): Promise<ScraperPlayer[]> {
+    const res = await fetch(`${SCRAPER_API}/api/players`);
+    if (!res.ok) throw new Error('Failed to fetch scraper players');
+    return res.json();
+}
+
+export async function fetchScraperPlayers(teamId: number): Promise<ScraperPlayer[]> {
+    const res = await fetch(`${SCRAPER_API}/api/players?teamId=${teamId}`);
+    if (!res.ok) return [];
+    return res.json();
+}
+
+// Find team by name (searches through all teams)
+export async function findScraperTeamByName(teamName: string): Promise<ScraperTeam | null> {
+    const teams = await fetchAllScraperTeams();
+    const normalized = teamName.toLowerCase().trim();
+    return teams.find(t =>
+        t.name.toLowerCase().includes(normalized) ||
+        normalized.includes(t.name.toLowerCase())
+    ) || null;
+}
+
 // =============================================================================
 // STANDALONE FETCH FUNCTIONS
 // =============================================================================

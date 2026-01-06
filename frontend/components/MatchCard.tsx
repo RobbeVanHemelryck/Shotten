@@ -3,8 +3,8 @@
 import { useState, useEffect, useMemo, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { motion, AnimatePresence, PanInfo } from 'framer-motion';
-import { MapPin, Check, X, HelpCircle, Users, ChevronRight, CalendarPlus, Loader2 } from 'lucide-react';
-import { useUpdateAttendance } from '@/lib/useData';
+import { MapPin, Check, X, HelpCircle, Users, ChevronRight, CalendarPlus, Loader2, Trophy, Target, UserCircle } from 'lucide-react';
+import { useUpdateAttendance, findScraperTeamByName, fetchScraperPlayers, type ScraperTeam, type ScraperPlayer } from '@/lib/useData';
 import type { Match, Player } from '@/lib/mockData';
 
 interface MatchCardProps {
@@ -1247,87 +1247,34 @@ function MatchModal({ match, dateObj, roster, currentPlayerId, onClose }: {
         t.toLowerCase().includes(own.toLowerCase()) || own.toLowerCase().includes(t.toLowerCase())
     )) || teams[1] || null;
 
-    // State for LZVV URL
-    const [opponentUrl, setOpponentUrl] = useState<string | null>(null);
-    const [loadingLzvv, setLoadingLzvv] = useState(false);
+    // State for opponent team data from scraper API
+    const [opponentData, setOpponentData] = useState<ScraperTeam | null>(null);
+    const [opponentPlayers, setOpponentPlayers] = useState<ScraperPlayer[]>([]);
+    const [loadingOpponent, setLoadingOpponent] = useState(false);
 
-    // Known teams mapping (Team Name -> LZVV URL) to avoid scraping for common teams
-    const KNOWN_TEAMS: Record<string, string> = {
-        // Comp 101
-        // 'de draperiers': 'https://www.lzvcup.be/teams/detail/101',
-        // 'fc degradé': 'https://www.lzvcup.be/teams/detail/2002',
-        // 'de gouden kuikens': 'https://www.lzvcup.be/teams/detail/141',
-        // 'fc hoorn': 'https://www.lzvcup.be/teams/detail/1084',
-        // 'boitalanta': 'https://www.lzvcup.be/teams/detail/2299',
-        // 'vk gercy': 'https://www.lzvcup.be/teams/detail/409',
-        // 'brüls fc': 'https://www.lzvcup.be/teams/detail/1779',
-        // 'kumvera fc': 'https://www.lzvcup.be/teams/detail/1950',
-        // 'project ballie': 'https://www.lzvcup.be/teams/detail/1901',
-        // 'fc ghb': 'https://www.lzvcup.be/teams/detail/1083',
-        // 'vc brabant': 'https://www.lzvcup.be/teams/detail/287',
-        // 'blauwput ballers': 'https://www.lzvcup.be/teams/detail/2336',
-        // 'fc de johnnyboys': 'https://www.lzvcup.be/teams/detail/870',
-        // // Comp 1319
-        // 'wille ma ni kunne': 'https://www.lzvcup.be/teams/detail/1319',
-        // 'zvc tigers': 'https://www.lzvcup.be/teams/detail/884',
-        // 'los dollos': 'https://www.lzvcup.be/teams/detail/2217',
-        // 'de karpervissers': 'https://www.lzvcup.be/teams/detail/2226',
-        // 'vv schemerboyz': 'https://www.lzvcup.be/teams/detail/1784',
-        // 'fc de planeet': 'https://www.lzvcup.be/teams/detail/437',
-        // 'fc tzit ni mee': 'https://www.lzvcup.be/teams/detail/439',
-        // 'futsal opsinjoor': 'https://www.lzvcup.be/teams/detail/2216',
-        // 'k caracrew sk': 'https://www.lzvcup.be/teams/detail/2573', // Found via search logic previously
-        // 'hattrick': 'https://www.lzvcup.be/teams/detail/2478',
-        // '04united': 'https://www.lzvcup.be/teams/detail/2582',
-    };
-
-    // Fetch opponent URL from LZVV (Hybrid: Map -> Scrape -> Google)
+    // Fetch opponent data from our scraper API
     useEffect(() => {
         if (opponentTeam && activeTab === 'details') {
-            const normalizedOpponent = opponentTeam.toLowerCase().trim();
+            setLoadingOpponent(true);
 
-            // 1. Check local map first (Instant)
-            if (KNOWN_TEAMS[normalizedOpponent]) {
-                setOpponentUrl(KNOWN_TEAMS[normalizedOpponent]);
-                return;
-            }
-
-            setLoadingLzvv(true);
-
-            // 2. Scrape if not in map
-            const fetchOpponentUrl = async () => {
+            const fetchOpponentData = async () => {
                 try {
-                    const COMPETITION_IDS = [101, 1319];
-                    for (const compId of COMPETITION_IDS) {
-                        try {
-                            const proxyUrl = `https://api.allorigins.win/get?url=${encodeURIComponent(`https://www.lzvcup.be/teams/overview/${compId}`)}`;
-                            const response = await fetch(proxyUrl);
-                            if (!response.ok) continue;
-                            const data = await response.json();
-                            const html = data.contents;
-                            if (!html) continue;
-
-                            const teamPattern = /href=["'](?:https?:\/\/www\.lzvcup\.be)?\/teams\/detail\/(\d+)["'][^>]*>([^<]+)</gi;
-                            let match;
-                            while ((match = teamPattern.exec(html)) !== null) {
-                                const teamId = match[1];
-                                const teamName = match[2].trim();
-                                if (teamName.toLowerCase().trim().includes(normalizedOpponent) || normalizedOpponent.includes(teamName.toLowerCase().trim())) {
-                                    setOpponentUrl(`https://www.lzvcup.be/teams/detail/${teamId}`);
-                                    return;
-                                }
-                            }
-                        } catch (err) { console.warn(err); }
+                    // Find team by name from our API
+                    const team = await findScraperTeamByName(opponentTeam);
+                    if (team) {
+                        setOpponentData(team);
+                        // Also fetch players
+                        const players = await fetchScraperPlayers(team.externalId);
+                        setOpponentPlayers(players.slice(0, 5)); // Top 5 players
                     }
-                    // 3. Fallback to Google
-                    setOpponentUrl(`https://www.google.com/search?q=lzvv+${encodeURIComponent(opponentTeam)}`);
-                } catch {
-                    setOpponentUrl(`https://www.google.com/search?q=lzvv+${encodeURIComponent(opponentTeam)}`);
+                } catch (error) {
+                    console.warn('Failed to fetch opponent data:', error);
                 } finally {
-                    setLoadingLzvv(false);
+                    setLoadingOpponent(false);
                 }
             };
-            fetchOpponentUrl();
+
+            fetchOpponentData();
         }
     }, [opponentTeam, activeTab]);
 
@@ -1510,18 +1457,176 @@ function MatchModal({ match, dateObj, roster, currentPlayerId, onClose }: {
 
                                 {opponentTeam && (
                                     <>
-                                        <div style={{ fontSize: '0.7rem', fontWeight: 600, color: 'rgba(255,255,255,0.4)', textTransform: 'uppercase', marginTop: 12, marginBottom: 4 }}>Opponent</div>
-                                        <ActionButton
-                                            icon="⚽"
-                                            title={opponentTeam}
-                                            subtitle={loadingLzvv ? (
-                                                <span style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                                                    <Loader2 className="animate-spin" size={12} /> Searching...
-                                                </span>
-                                            ) : "View Team Stats"}
-                                            href={opponentUrl || undefined}
-                                            onClick={() => !opponentUrl && loadingLzvv && alert('Searching for team info...')}
-                                        />
+                                        <div style={{ fontSize: '0.7rem', fontWeight: 600, color: 'rgba(255,255,255,0.4)', textTransform: 'uppercase', marginTop: 12, marginBottom: 8 }}>Opponent</div>
+
+                                        {loadingOpponent ? (
+                                            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 20, color: 'rgba(255,255,255,0.5)' }}>
+                                                <Loader2 className="animate-spin" size={20} style={{ marginRight: 8 }} /> Loading team data...
+                                            </div>
+                                        ) : opponentData ? (
+                                            <div style={{
+                                                background: 'rgba(255,255,255,0.04)',
+                                                borderRadius: 16,
+                                                border: '0.5px solid rgba(255,255,255,0.1)',
+                                                overflow: 'hidden',
+                                            }}>
+                                                {/* Team Header with Image */}
+                                                <div style={{ display: 'flex', gap: 12, padding: 12 }}>
+                                                    {opponentData.imageBase64 ? (
+                                                        <img
+                                                            src={opponentData.imageBase64}
+                                                            alt={opponentData.name}
+                                                            style={{
+                                                                width: 64, height: 64,
+                                                                borderRadius: 12,
+                                                                objectFit: 'cover',
+                                                                border: '1px solid rgba(255,255,255,0.1)'
+                                                            }}
+                                                        />
+                                                    ) : (
+                                                        <div style={{
+                                                            width: 64, height: 64,
+                                                            borderRadius: 12,
+                                                            background: 'linear-gradient(135deg, #5e5ce6, #0a84ff)',
+                                                            display: 'flex', alignItems: 'center', justifyContent: 'center',
+                                                            fontSize: '1.5rem', fontWeight: 700, color: 'white'
+                                                        }}>
+                                                            {opponentData.name.charAt(0)}
+                                                        </div>
+                                                    )}
+                                                    <div style={{ flex: 1 }}>
+                                                        <div style={{ fontSize: '1rem', fontWeight: 700, color: 'white' }}>
+                                                            {opponentData.name}
+                                                        </div>
+                                                        {opponentData.leagueName && (
+                                                            <div style={{ fontSize: '0.75rem', color: 'rgba(255,255,255,0.5)', marginTop: 2 }}>
+                                                                {opponentData.leagueName}
+                                                            </div>
+                                                        )}
+                                                        {opponentData.colors && (
+                                                            <div style={{ fontSize: '0.7rem', color: 'rgba(255,255,255,0.4)', marginTop: 4 }}>
+                                                                🎨 {opponentData.colors}
+                                                            </div>
+                                                        )}
+                                                    </div>
+                                                </div>
+
+                                                {/* Stats Grid */}
+                                                {opponentData.rank !== undefined && (
+                                                    <div style={{
+                                                        display: 'grid',
+                                                        gridTemplateColumns: 'repeat(4, 1fr)',
+                                                        gap: 1,
+                                                        background: 'rgba(255,255,255,0.05)',
+                                                        padding: 1
+                                                    }}>
+                                                        <div style={{ background: 'rgba(25,25,30,0.9)', padding: 10, textAlign: 'center' }}>
+                                                            <div style={{ fontSize: '1.1rem', fontWeight: 700, color: '#ffd60a' }}>#{opponentData.rank}</div>
+                                                            <div style={{ fontSize: '0.65rem', color: 'rgba(255,255,255,0.4)', marginTop: 2 }}>RANK</div>
+                                                        </div>
+                                                        <div style={{ background: 'rgba(25,25,30,0.9)', padding: 10, textAlign: 'center' }}>
+                                                            <div style={{ fontSize: '1.1rem', fontWeight: 700, color: 'white' }}>{opponentData.points || 0}</div>
+                                                            <div style={{ fontSize: '0.65rem', color: 'rgba(255,255,255,0.4)', marginTop: 2 }}>PTS</div>
+                                                        </div>
+                                                        <div style={{ background: 'rgba(25,25,30,0.9)', padding: 10, textAlign: 'center' }}>
+                                                            <div style={{ fontSize: '0.9rem', fontWeight: 600, color: 'white' }}>
+                                                                <span style={{ color: '#30d158' }}>{opponentData.wins || 0}</span>
+                                                                <span style={{ color: 'rgba(255,255,255,0.3)' }}>/</span>
+                                                                <span style={{ color: '#ffd60a' }}>{opponentData.draws || 0}</span>
+                                                                <span style={{ color: 'rgba(255,255,255,0.3)' }}>/</span>
+                                                                <span style={{ color: '#ff453a' }}>{opponentData.losses || 0}</span>
+                                                            </div>
+                                                            <div style={{ fontSize: '0.65rem', color: 'rgba(255,255,255,0.4)', marginTop: 2 }}>W/D/L</div>
+                                                        </div>
+                                                        <div style={{ background: 'rgba(25,25,30,0.9)', padding: 10, textAlign: 'center' }}>
+                                                            <div style={{ fontSize: '0.9rem', fontWeight: 600, color: (opponentData.goalDifference || 0) >= 0 ? '#30d158' : '#ff453a' }}>
+                                                                {(opponentData.goalDifference || 0) >= 0 ? '+' : ''}{opponentData.goalDifference || 0}
+                                                            </div>
+                                                            <div style={{ fontSize: '0.65rem', color: 'rgba(255,255,255,0.4)', marginTop: 2 }}>GD</div>
+                                                        </div>
+                                                    </div>
+                                                )}
+
+                                                {/* Manager & Description */}
+                                                {(opponentData.manager || opponentData.description) && (
+                                                    <div style={{ padding: 12, borderTop: '0.5px solid rgba(255,255,255,0.05)' }}>
+                                                        {opponentData.manager && (
+                                                            <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: opponentData.description ? 8 : 0 }}>
+                                                                <UserCircle size={14} style={{ color: 'rgba(255,255,255,0.4)' }} />
+                                                                <span style={{ fontSize: '0.8rem', color: 'rgba(255,255,255,0.6)' }}>
+                                                                    {opponentData.manager}
+                                                                </span>
+                                                            </div>
+                                                        )}
+                                                        {opponentData.description && (
+                                                            <div style={{ fontSize: '0.75rem', color: 'rgba(255,255,255,0.4)', fontStyle: 'italic', lineHeight: 1.4 }}>
+                                                                "{opponentData.description}"
+                                                            </div>
+                                                        )}
+                                                    </div>
+                                                )}
+
+                                                {/* Top Players */}
+                                                {opponentPlayers.length > 0 && (
+                                                    <div style={{ padding: 12, borderTop: '0.5px solid rgba(255,255,255,0.05)' }}>
+                                                        <div style={{ fontSize: '0.7rem', fontWeight: 600, color: 'rgba(255,255,255,0.4)', marginBottom: 8, textTransform: 'uppercase' }}>
+                                                            Top Scorers
+                                                        </div>
+                                                        <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+                                                            {opponentPlayers.map((player, i) => (
+                                                                <div key={player.externalId} style={{
+                                                                    display: 'flex', alignItems: 'center', gap: 10,
+                                                                    padding: '6px 8px',
+                                                                    background: i === 0 ? 'rgba(255,214,10,0.1)' : 'transparent',
+                                                                    borderRadius: 8,
+                                                                }}>
+                                                                    <div style={{
+                                                                        width: 24, height: 24, borderRadius: '50%',
+                                                                        background: i === 0 ? '#ffd60a' : 'rgba(255,255,255,0.1)',
+                                                                        color: i === 0 ? 'black' : 'white',
+                                                                        display: 'flex', alignItems: 'center', justifyContent: 'center',
+                                                                        fontSize: '0.7rem', fontWeight: 700, flexShrink: 0
+                                                                    }}>
+                                                                        {player.number || i + 1}
+                                                                    </div>
+                                                                    <div style={{ flex: 1, fontSize: '0.8rem', color: 'white' }}>
+                                                                        {player.name}
+                                                                    </div>
+                                                                    <div style={{ display: 'flex', gap: 8, fontSize: '0.75rem' }}>
+                                                                        <span style={{ color: '#30d158' }}>⚽ {player.goals}</span>
+                                                                        <span style={{ color: '#0a84ff' }}>🎯 {player.assists}</span>
+                                                                    </div>
+                                                                </div>
+                                                            ))}
+                                                        </div>
+                                                    </div>
+                                                )}
+
+                                                {/* Link to LZV */}
+                                                <a
+                                                    href={`https://www.lzvcup.be/teams/detail/${opponentData.externalId}`}
+                                                    target="_blank"
+                                                    rel="noopener noreferrer"
+                                                    style={{
+                                                        display: 'flex', alignItems: 'center', justifyContent: 'center',
+                                                        padding: 12, gap: 6,
+                                                        background: 'rgba(10,132,255,0.15)',
+                                                        borderTop: '0.5px solid rgba(255,255,255,0.05)',
+                                                        color: '#0a84ff', fontSize: '0.8rem', fontWeight: 600,
+                                                        textDecoration: 'none'
+                                                    }}
+                                                >
+                                                    View on LZV Cup <ChevronRight size={14} />
+                                                </a>
+                                            </div>
+                                        ) : (
+                                            <div style={{
+                                                padding: 16, textAlign: 'center',
+                                                color: 'rgba(255,255,255,0.4)', fontSize: '0.85rem'
+                                            }}>
+                                                Team data not available
+                                            </div>
+                                        )}
                                     </>
                                 )}
 

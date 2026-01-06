@@ -7,16 +7,17 @@ import { useMatches, useAllPlayers } from '@/lib/useData';
 import MatchCard from './MatchCard';
 import StatsView from './StatsView';
 import SettingsView from './SettingsView';
+import LeagueView from './LeagueView';
 
 interface DashboardProps {
     playerId: number;
-    currentView: 'home' | 'stats' | 'settings';
+    currentView: 'home' | 'stats' | 'league' | 'settings';
     onLogout: () => void;
-    onViewChange: (view: 'home' | 'stats' | 'settings') => void;
+    onViewChange: (view: 'home' | 'stats' | 'league' | 'settings') => void;
 }
 
 // View order for determining slide position
-const viewOrder = ['home', 'stats', 'settings'] as const;
+const viewOrder = ['home', 'stats', 'league', 'settings'] as const;
 
 export default function Dashboard({ playerId, currentView, onLogout, onViewChange }: DashboardProps) {
     const { matches, loading, error, fetchMatches, setMatches } = useMatches(playerId);
@@ -33,12 +34,8 @@ export default function Dashboard({ playerId, currentView, onLogout, onViewChang
     // Refs for observing intersection
     const homeRef = useRef<HTMLDivElement>(null);
     const statsRef = useRef<HTMLDivElement>(null);
+    const leagueRef = useRef<HTMLDivElement>(null);
     const settingsRef = useRef<HTMLDivElement>(null);
-
-    useEffect(() => {
-        fetchMatches();
-        fetchAllPlayers();
-    }, [fetchMatches, fetchAllPlayers]);
 
     // Scroll to current view when it changes programmatically OR when loading finishes
     useEffect(() => {
@@ -67,20 +64,8 @@ export default function Dashboard({ playerId, currentView, onLogout, onViewChang
                 const visibleEntry = entries.find(entry => entry.isIntersecting);
 
                 if (visibleEntry) {
-                    const viewName = visibleEntry.target.getAttribute('data-view') as 'home' | 'stats' | 'settings';
+                    const viewName = visibleEntry.target.getAttribute('data-view') as 'home' | 'stats' | 'league' | 'settings';
                     if (viewName && viewName !== currentView) {
-                        // We use a transition to update the state to avoid jitter
-                        // But for now, direct update is fine as long as we don't trigger a re-scroll
-                        // The onViewChange prop likely triggers a re-render which might trigger the scroll effect above
-                        // We need to make sure we don't cause a loop.
-                        // Actually, the parent (page.tsx) updates the URL and state. 
-                        // To prevent the scroll effect from firing and fighting the user's swipe, 
-                        // we set isScrollingRef to true temporarily during this update? 
-                        // No, better approach: The scroll effect checks if !isScrollingRef.current.
-                        // But this observer IS the result of scrolling (swiping).
-                        // So we are "scrolling". 
-
-                        // Note: IntersectionObserver fires asynchronously. 
                         onViewChange(viewName);
                     }
                 }
@@ -93,6 +78,7 @@ export default function Dashboard({ playerId, currentView, onLogout, onViewChang
 
         if (homeRef.current) observer.observe(homeRef.current);
         if (statsRef.current) observer.observe(statsRef.current);
+        if (leagueRef.current) observer.observe(leagueRef.current);
         if (settingsRef.current) observer.observe(settingsRef.current);
 
         return () => observer.disconnect();
@@ -343,6 +329,22 @@ export default function Dashboard({ playerId, currentView, onLogout, onViewChang
                 }}
             >
                 <StatsView matches={matches} players={players} currentPlayerId={playerId} />
+            </div>
+
+            {/* League View */}
+            <div
+                ref={leagueRef}
+                data-view="league"
+                style={{
+                    width: '100vw',
+                    height: '100dvh',
+                    flexShrink: 0,
+                    scrollSnapAlign: 'start',
+                    scrollSnapStop: 'always',
+                    overflowY: 'hidden', // LeagueView handles its own scrolling
+                }}
+            >
+                <LeagueView />
             </div>
 
             {/* Settings View */}
