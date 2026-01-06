@@ -1186,6 +1186,7 @@ function MatchModal({ match, dateObj, roster, currentPlayerId, onClose }: {
     onClose: () => void;
 }) {
     const [activeTab, setActiveTab] = useState<'squad' | 'details'>('squad');
+    const [showImage, setShowImage] = useState(false);
     const scrollRef = useRef<HTMLDivElement>(null);
     const squadRef = useRef<HTMLDivElement>(null);
     const detailsRef = useRef<HTMLDivElement>(null);
@@ -1476,11 +1477,13 @@ function MatchModal({ match, dateObj, roster, currentPlayerId, onClose }: {
                                                         <img
                                                             src={opponentData.imageBase64}
                                                             alt={opponentData.name}
+                                                            onClick={() => setShowImage(true)}
                                                             style={{
                                                                 width: 64, height: 64,
                                                                 borderRadius: 12,
                                                                 objectFit: 'cover',
-                                                                border: '1px solid rgba(255,255,255,0.1)'
+                                                                border: '1px solid rgba(255,255,255,0.1)',
+                                                                cursor: 'pointer'
                                                             }}
                                                         />
                                                     ) : (
@@ -1648,6 +1651,62 @@ function MatchModal({ match, dateObj, roster, currentPlayerId, onClose }: {
                     </div>
                 </motion.div>
             </div>
+            {/* Full Screen Image Overlay */}
+            <AnimatePresence>
+                {showImage && opponentData?.imageBase64 && (
+                    <motion.div
+                        initial={{ opacity: 0 }}
+                        animate={{ opacity: 1 }}
+                        exit={{ opacity: 0 }}
+                        onClick={() => setShowImage(false)}
+                        style={{
+                            position: 'fixed',
+                            inset: 0,
+                            zIndex: 10002, // Higher than modal (10001)
+                            background: 'rgba(0,0,0,0.9)',
+                            backdropFilter: 'blur(10px)',
+                            display: 'flex',
+                            alignItems: 'center',
+                            justifyContent: 'center',
+                            pointerEvents: 'auto',
+                            padding: 20
+                        }}
+                    >
+                        <motion.img
+                            initial={{ scale: 0.8 }}
+                            animate={{ scale: 1 }}
+                            exit={{ scale: 0.8 }}
+                            src={opponentData.imageBase64}
+                            style={{
+                                maxWidth: '100%',
+                                maxHeight: '80vh',
+                                borderRadius: 16,
+                                objectFit: 'contain'
+                            }}
+                        />
+                        <button
+                            onClick={() => setShowImage(false)}
+                            style={{
+                                position: 'absolute',
+                                top: 20,
+                                right: 20,
+                                background: 'rgba(255,255,255,0.1)',
+                                border: 'none',
+                                borderRadius: '50%',
+                                width: 36,
+                                height: 36,
+                                color: 'white',
+                                display: 'flex',
+                                alignItems: 'center',
+                                justifyContent: 'center',
+                                cursor: 'pointer'
+                            }}
+                        >
+                            <X size={20} />
+                        </button>
+                    </motion.div>
+                )}
+            </AnimatePresence>
         </>
     );
 

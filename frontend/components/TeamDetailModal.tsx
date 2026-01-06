@@ -21,9 +21,10 @@ export default function TeamDetailModal({ team, players, onClose }: TeamDetailMo
                 inset: 0,
                 zIndex: 9999,
                 display: 'flex',
-                alignItems: 'end',
+                alignItems: 'center',
                 justifyContent: 'center',
-                pointerEvents: 'none'
+                pointerEvents: 'none',
+                padding: 20,
             }}>
                 {/* Backdrop */}
                 <motion.div
@@ -34,30 +35,34 @@ export default function TeamDetailModal({ team, players, onClose }: TeamDetailMo
                     style={{
                         position: 'absolute',
                         inset: 0,
-                        background: 'rgba(0,0,0,0.6)',
-                        backdropFilter: 'blur(4px)',
+                        background: 'rgba(0,0,0,0.85)',
+                        backdropFilter: 'blur(20px)',
+                        WebkitBackdropFilter: 'blur(20px)',
                         pointerEvents: 'auto'
                     }}
                 />
 
                 {/* Modal */}
                 <motion.div
-                    initial={{ y: '100%' }}
-                    animate={{ y: 0 }}
-                    exit={{ y: '100%' }}
-                    transition={{ type: 'spring', damping: 25, stiffness: 200 }}
+                    initial={{ opacity: 0, scale: 0.9, y: 20 }}
+                    animate={{ opacity: 1, scale: 1, y: 0 }}
+                    exit={{ opacity: 0, scale: 0.9, y: 20 }}
+                    transition={{ type: 'spring', damping: 30, stiffness: 400 }}
                     style={{
                         position: 'relative',
                         width: '100%',
                         maxWidth: 600,
-                        maxHeight: '90dvh',
-                        background: '#1c1c1e',
-                        borderTopLeftRadius: 20,
-                        borderTopRightRadius: 20,
-                        overflow: 'hidden',
-                        pointerEvents: 'auto',
+                        maxHeight: 'calc(100dvh - 100px)',
                         display: 'flex',
-                        flexDirection: 'column'
+                        flexDirection: 'column',
+                        pointerEvents: 'auto',
+                        background: 'rgba(25, 25, 30, 0.98)',
+                        backdropFilter: 'blur(60px)',
+                        WebkitBackdropFilter: 'blur(60px)',
+                        borderRadius: 24,
+                        border: '0.5px solid rgba(255, 255, 255, 0.12)',
+                        boxShadow: '0 24px 80px rgba(0, 0, 0, 0.8)',
+                        overflow: 'hidden',
                     }}
                 >
                     {/* Header */}
