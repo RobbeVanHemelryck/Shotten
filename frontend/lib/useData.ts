@@ -61,15 +61,26 @@ export interface ScraperTeam {
     imageBase64?: string;
 }
 
+export interface ScraperTeamStats {
+    teamId: number;
+    number?: number;
+    gamesPlayed: number;
+    goals: number;
+    assists: number;
+    fairplayRank?: number;
+}
+
 export interface ScraperPlayer {
     externalId: number;
-    teamId: number;
+    teamId: number;              // Primary team ID (first team or filtered team)
     name: string;
     number?: number;
     gamesPlayed: number;
     goals: number;
     assists: number;
     fairplayRank?: number;
+    teamIds?: number[];          // All team IDs this player belongs to
+    teamStats?: ScraperTeamStats[]; // Full stats per team (when not filtering)
 }
 
 // =============================================================================
